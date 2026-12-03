@@ -4,7 +4,7 @@
 ## Provenance
 
 - Source: `ycloud-api-v2.yaml` (pinned release snapshot).
-- Source SHA-256: `8592bd4cc37186655a480dd86ce6bac6731543727327a2871d9103a0b8ed9e81`
+- Source SHA-256: `c72af0a668eb4ed239d7586b316a762c645fdfdf059876f490381ff567244474`
 - OpenAPI version: `3.0.0`
 - API info.version: `v2`
 - This derived reference does not replace the upstream API Owner's canonical source.
@@ -12,8 +12,8 @@
 
 ## Scope and handoff
 
-- `sendDirectly` is synchronous submission to WhatsApp; `send` queues an asynchronous submission. HTTP acceptance is not final delivery. Use the retrieve operation and/or a separately confirmed webhook contract for later state; do not invent retry or delivery guarantees. Sending an existing template belongs here, while template lifecycle changes hand off to Templates.
-- Operation coverage: `3`
+- `sendDirectly` is synchronous submission to WhatsApp; `send` queues an asynchronous submission. HTTP acceptance is not final delivery. Use the retrieve operation and/or a separately confirmed webhook contract for later state; do not invent retry or delivery guarantees. Sending an existing template belongs here, while template lifecycle changes hand off to Templates. Submitting a Direct Send message sample is optional and is not a prerequisite for sending.
+- Operation coverage: `4`
 
 ## Operations
 
@@ -25,6 +25,14 @@
   >
   > The message is submitted to the WhatsApp Business API synchronously. Typically used for sending OTP and instant messages.
   >
+  > After the message is successfully submitted to Meta, the API returns `status: accepted`. If the response includes `metaMessageStatus: held_for_quality_assessment`, Meta is holding the message for quality assessment.
+  >
+  > Use the returned message ID to track subsequent `whatsapp.message.updated` events. A held message may later be delivered or fail. Follow the message's `status` and any failure details; do not resend solely because Meta held the message.
+  >
+  > For endpoint selection, status synchronization, safe retries, and production controls, see [WhatsApp Messages API best practices](/en/api-reference/guides/whatsapp-platform/whatsapp-messages-api-best-practices).
+  >
+  > For custom utility content or template conversion, see [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send). Utility Direct Send is in public beta and requires no allowlist or access application.
+  >
   > The response body field `error.whatsappApiError` is included if we tried to request the WhatsApp Business API and got an error response.
 - Parameters: none
 - Request body: required
@@ -34,6 +42,15 @@
   - `200`: The request is successfully accepted.
     - `application/json`: `#/components/schemas/WhatsappMessage`
       - `$ref`: `#/components/schemas/WhatsappMessage`
+  - `400`: Bad request. Invalid request parameters or malformed message payload.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `404`: The requested resource does not exist. For example, the specified phone number or template is not found.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `422`: Unprocessable entity. Business rule violation, such as template not in APPROVED status or quota exceeded.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
 
 ### `POST /whatsapp/messages` — `whatsapp_message-send`
 
@@ -43,7 +60,11 @@
   >
   > Queued messages will be submitted to the WhatsApp Business API asynchronously.
   >
-  > For WhatsApp `template` messages, the referenced template must be in `APPROVED` status. `ARCHIVED` templates cannot be sent.
+  > For endpoint selection, status synchronization, safe retries, and production controls, see [WhatsApp Messages API best practices](/en/api-reference/guides/whatsapp-platform/whatsapp-messages-api-best-practices).
+  >
+  > For custom utility content or template conversion, see [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send). Utility Direct Send is in public beta and requires no allowlist or access application.
+  >
+  > For ordinary WhatsApp `template` sends, the referenced template must be in `APPROVED` status. `ARCHIVED` templates cannot be sent as ordinary template messages. Direct Send conversion requires an existing template with supported components and does not require `APPROVED` status.
 - Parameters: none
 - Request body: required
   - `application/json`: `#/components/schemas/WhatsappMessageSendRequest`
@@ -52,6 +73,15 @@
   - `200`: The request is successfully accepted.
     - `application/json`: `#/components/schemas/WhatsappMessage`
       - `$ref`: `#/components/schemas/WhatsappMessage`
+  - `400`: Bad request. Invalid request parameters or malformed message payload.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `404`: The requested resource does not exist. For example, the specified phone number or template is not found.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `422`: Unprocessable entity. Business rule violation, such as template not in APPROVED status or quota exceeded.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
 
 ### `GET /whatsapp/messages/{id}` — `whatsapp_message-retrieve`
 
@@ -71,6 +101,47 @@
     - `application/json`: `#/components/schemas/ErrorResponse`
       - `$ref`: `#/components/schemas/ErrorResponse`
 
+### `POST /whatsapp/messages/{wabaId}/messageSamples` — `whatsapp_message-submit-sample`
+
+- Summary: Submit a Direct Send message sample
+- Description:
+  > Submits one representative message sample to Meta and returns its detected category.
+  > We recommend submitting 3–4 samples that cover your utility use cases, one per request.
+  > This request does not send a message to a recipient.
+  >
+  > Utility Direct Send is in public beta. You do not need to join an allowlist or apply for access.
+  > Use an API key for the YCloud account that manages the specified WhatsApp Business Account.
+  >
+  > Samples support text, an interactive CTA URL button, or interactive reply buttons.
+  > See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send)
+  > for limits, sending examples, and template conversion.
+- Parameters:
+  - `wabaId` (path, required): `string`
+    > WhatsApp Business Account ID.
+    - Constraints: example="whatsapp-business-account-id"
+- Request body: required
+  - `application/json`: `#/components/schemas/WhatsappMessageSamplesRequest`
+    - `$ref`: `#/components/schemas/WhatsappMessageSamplesRequest`
+- Responses:
+  - `200`: The sample was processed. Check its detected category before sending utility content.
+    - `application/json`: `#/components/schemas/WhatsappMessageSamplesResponse`
+      - `$ref`: `#/components/schemas/WhatsappMessageSamplesResponse`
+  - `400`: Invalid sample or an error returned by Meta. Meta errors include `error.whatsappApiError`.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `401`: The API key is missing or invalid.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `403`: The WhatsApp Business Account is not managed by your YCloud account.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `429`: Too many requests.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `500`: An unexpected server error occurred.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
 ## Referenced schema and parameter shapes
 
 ### `id-in_path`
@@ -83,6 +154,17 @@
   > ID of the object.
 - Schema: `string`
   - Constraints: example="627c8640675de8fc689ab9d9"
+
+### `wabaId-in_path`
+
+- Reference: `#/components/parameters/wabaId-in_path`
+- Parameter name: `wabaId`
+- Location: `path`
+- Required: `true`
+- Description:
+  > WhatsApp Business Account ID.
+- Schema: `string`
+  - Constraints: example="whatsapp-business-account-id"
 
 ### `Error`
 
@@ -102,6 +184,12 @@
       - Description:
         > A human-readable representation of the error. It is intended as an aid to developers and is not suitable for exposure to end users.
       - Constraints: example="The requested resource does not exist."
+    - `messengerApiError`: `#/components/schemas/MessengerApiError`
+      - Description:
+        > Numeric Meta diagnostics for a confirmed Messenger submission refusal. Omitted when unavailable.
+    - `metaBusinessAgentApiError`: `#/components/schemas/MetaBusinessAgentApiError`
+      - Description:
+        > Sanitized upstream details returned when a Meta Business Agent request fails.
     - `requestId`: `string`
       - Description:
         > Each API request has an associated request ID. It conveys the response header `YCloud-Request-ID` used for the convenience of the consumer.
@@ -127,6 +215,38 @@
   - Required properties: `error`
   - Properties:
     - `error`: `#/components/schemas/Error` (required)
+      - Description:
+        > Contains the error code and human-readable message for the API error.
+
+### `MessengerApiError`
+
+- Reference: `#/components/schemas/MessengerApiError`
+- Shape: `object`
+  - Description:
+    > Numeric provider diagnostics only. Does not contain raw Meta error text or access credentials.
+  - Required properties: `code`
+  - Properties:
+    - `code`: `string` (required)
+      - Description:
+        > Meta error code, encoded as a string.
+      - Constraints: example="100"
+    - `subcode`: `string`
+      - Description:
+        > Meta error subcode, encoded as a string. Omitted if Meta did not provide it.
+      - Constraints: example="2018276"
+
+### `MetaBusinessAgentApiError`
+
+- Reference: `#/components/schemas/MetaBusinessAgentApiError`
+- Shape: `object`
+  - Description:
+    > Sanitized details from a failed Meta Business Agent upstream request.
+  - Properties:
+    - `detail`: `string`
+    - `requestId`: `string`
+    - `status`: `integer (int32)`
+    - `title`: `string`
+    - `type`: `string`
 
 ### `WhatsappApiError`
 
@@ -140,7 +260,7 @@
       - Description:
         > An error code.
       - Constraints: example=200002
-    - `error_data`: `object`
+    - `error_data`: inline schema
       - Description:
         > Additional data about the error. A string or map.
         > - For template APIs, this field is a string describing the reason for the error.
@@ -225,12 +345,20 @@
   - Required properties: `id`, `wabaId`, `from`
   - Properties:
     - `audio`: `#/components/schemas/WhatsappMessageMedia`
+    - `bidPricingFlag`: `boolean`
+      - Description:
+        > True when the message is identified as a Marketing Lite bidding message. Its pricingCategory is marketing_lite_bidding.
+      - Constraints: readOnly=true; example=true
     - `bizType`: `string`
       - Description:
         > This can be either empty or one of `whatsapp`, or `verify`. Defaults to `whatsapp`.
         > - `whatsapp`: Indicates that the message is sent via the **WhatsApp** product.
         > - `verify`: Indicates that the message is sent via the **Verify** product.
       - Constraints: example="whatsapp"
+    - `category`: `string`
+      - Description:
+        > The Direct Send category, such as `utility` or `authentication`, when applicable.
+      - Constraints: example="utility"
     - `contacts`: `array`
       - Items: `#/components/schemas/WhatsappMessageContact`
     - `context`: `#/components/schemas/WhatsappMessageContext`
@@ -275,6 +403,10 @@
     - `image`: `#/components/schemas/WhatsappMessageMedia`
     - `interactive`: `#/components/schemas/WhatsappMessageInteractive`
     - `location`: `#/components/schemas/WhatsappMessageLocation`
+    - `metaMessageStatus`: `string`
+      - Description:
+        > The message submission status returned by Meta. A successful synchronous send response (`POST /whatsapp/messages/sendDirectly`) may include Meta's actual value, such as `accepted` or `held_for_quality_assessment`. An asynchronous send can include `held_for_quality_assessment` only in its `whatsapp.message.updated` webhook while the message `status` remains `accepted`. The asynchronous API response, message queries, and later status events omit this field.
+      - Constraints: example="held_for_quality_assessment"
     - `parentRecipientUserId`: `string`
       - Description:
         > The recipient's parent WhatsApp Business-scoped user ID.
@@ -335,7 +467,13 @@
       - Description:
         > Total price of this message.
         > **Note: It's only an estimated price when the `status` is `accepted` or `sent`. It becomes the final price after the message is delivered, i.e., the `status` is `delivered` or `read`.**
+        >
+        > For Max Price messages, the send-time amount is an estimate. Use the delivered/read whatsapp.message.updated event for the final charge; maxBid is not the final charged amount.
       - Constraints: example=0.05
+    - `ttlSeconds`: `integer`
+      - Description:
+        > The configured Direct Send message lifetime in seconds, when applicable.
+      - Constraints: example=600
     - `type`: `#/components/schemas/WhatsappMessageType`
     - `updateTime`: `string (date-time)`
       - Description:
@@ -356,6 +494,106 @@
       - Constraints: example="wamid.BgNODYxN..."
     - `whatsappApiError`: `#/components/schemas/WhatsappApiError`
 
+### `WhatsappMessageAudioSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageAudioSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `audio`
+  - Properties:
+    - `audio`: `#/components/schemas/WhatsappMessageMedia` (required)
+      - Description:
+        > The audio message object containing the media ID or link for the audio file to send.
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `audio` for this request body variant.
+      - Constraints: enum=["audio"]; example="audio"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+  - Constraints: example={"audio": {"id": "MEDIA_ID"}, "from": "+16315551111", "to": "+16315551111", "type": "audio"}
+
+### `WhatsappMessageBidSpec`
+
+- Reference: `#/components/schemas/WhatsappMessageBidSpec`
+- Shape: `object`
+  - Description:
+    > Per-message bid adjustment for a Max Price marketing template sent through Marketing Messages Lite. Effective Max Price = template maxBid x recipient-country multiplier x this message multiplier. Omit the entire bidSpec object to use a message multiplier of 1; an empty object is invalid. Supported by synchronous sending and asynchronous enqueueing.
+  - Required properties: `per_message_bid_multiplier`
+  - Properties:
+    - `per_message_bid_multiplier`: `string` (required)
+      - Description:
+        > Supplemental bid multiplier for this message, greater than 0 and at most 999.999, with at most 3 decimal places. Values above 1 raise the ceiling; values below 1 lower it. Required whenever the message bidSpec object is provided.
+      - Constraints: pattern="^(?=.*[1-9])[0-9]{1,3}(?:\\.[0-9]{1,3})?$"; example="1.1"
+
 ### `WhatsappMessageContact`
 
 - Reference: `#/components/schemas/WhatsappMessageContact`
@@ -374,6 +612,10 @@
       - Items: `#/components/schemas/WhatsappMessageContactEmail`
     - `name`: `#/components/schemas/WhatsappMessageContactName` (required)
     - `org`: `#/components/schemas/WhatsappMessageContactOrg`
+    - `origin`: `string`
+      - Description:
+        > Set to `contact_request` when the user shared the contact in response to a request-contact-info message.
+      - Constraints: readOnly=true; example="contact_request"
     - `phones`: `array`
       - Description:
         > Contact phone number(s) formatted as a phone object.
@@ -382,6 +624,10 @@
       - Description:
         > Contact URL(s) formatted as a urls object.
       - Items: `#/components/schemas/WhatsappMessageContactUrl`
+    - `vcard`: `string`
+      - Description:
+        > Optional vCard supplied with the shared contact payload.
+      - Constraints: readOnly=true
 
 ### `WhatsappMessageContactAddress`
 
@@ -499,6 +745,94 @@
       - Description:
         > URL.
 
+### `WhatsappMessageContactsSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageContactsSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `contacts`
+  - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `contacts`: `array` (required)
+      - Description:
+        > Required when `type` is `contacts`.
+      - Items: `#/components/schemas/WhatsappMessageContact`
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `contacts` for this request body variant.
+      - Constraints: enum=["contacts"]; example="contacts"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+  - Constraints: example={"contacts": [{"name": {"formatted_name": "John Smith"}, "phones": [{"phone": "+16315551111", "type": "CELL"}]}], "from": "+16315551111", "to": "+16315551111", "type": "contacts"}
+
 ### `WhatsappMessageContext`
 
 - Reference: `#/components/schemas/WhatsappMessageContext`
@@ -511,22 +845,213 @@
         > Specifies the `wamid` of the message your are replying to. `wamid` is the original message ID on WhatsApp's platform.
       - Constraints: example="wamid.BgNODYxN..."
 
+### `WhatsappMessageDocumentSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageDocumentSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `document`
+  - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `document`: `#/components/schemas/WhatsappMessageMedia` (required)
+      - Description:
+        > The document message object containing the media ID or link and optional filename and caption for the document to send.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `document` for this request body variant.
+      - Constraints: enum=["document"]; example="document"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+  - Constraints: example={"document": {"filename": "invoice.pdf", "id": "MEDIA_ID"}, "from": "+16315551111", "to": "+16315551111", "type": "document"}
+
+### `WhatsappMessageImageSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageImageSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `image`
+  - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `image`: `#/components/schemas/WhatsappMessageMedia` (required)
+      - Description:
+        > The image message object containing the media ID or link and optional caption for the image to send.
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `image` for this request body variant.
+      - Constraints: enum=["image"]; example="image"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+  - Constraints: example={"from": "+16315551111", "image": {"caption": "Product image", "id": "MEDIA_ID"}, "to": "+16315551111", "type": "image"}
+
 ### `WhatsappMessageInteractive`
 
 - Reference: `#/components/schemas/WhatsappMessageInteractive`
 - Shape: `object`
   - Description:
     > Use for `interactive` messages.
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+  - Required properties: `type`, `action`
   - Properties:
-    - `action`: `#/components/schemas/WhatsappMessageInteractiveAction`
+    - `action`: `#/components/schemas/WhatsappMessageInteractiveAction` (required)
     - `body`: `#/components/schemas/WhatsappMessageInteractiveBody`
     - `footer`: `#/components/schemas/WhatsappMessageInteractiveFooter`
     - `header`: `#/components/schemas/WhatsappMessageInteractiveHeader`
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
         > **Required.**
         > The type of interactive message you want to send.
-        > - `button`: Use for Reply Buttons.
+        > - `button`: Use for Reply Buttons or explicit authentication Direct Send OTP.
         > - `list`: Use for List Messages.
         > - `cta_url`: Use for Call-To-Action (CTA) URL Button Messages.
         > - `product`: Use for Single Product Messages.
@@ -536,9 +1061,18 @@
         > - `order_details`: Use for Order Details Messages.
         > - `order_status`: Use for Order Status Messages.
         > - `voice_call`: Use for Voice Call Messages.
+        > - `request_contact_info`: Ask the WhatsApp user to share their contact information.
         > - `flow`: Use for Flow Messages.
         > - `carousel`: Use for media carousel message.
-      - Constraints: enum=["button", "list", "cta_url", "product", "product_list", "catalog_message", "location_request_message", "order_details", "order_status", "voice_call", "flow", "carousel"]
+      - Constraints: enum=["button", "list", "cta_url", "product", "product_list", "catalog_message", "location_request_message", "order_details", "order_status", "voice_call", "request_contact_info", "flow", "carousel"]
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`, `action`
+    - Properties:
+      - `action`: `#/components/schemas/WhatsappMessageInteractiveAction` (required)
+      - `body`: `#/components/schemas/WhatsappMessageInteractiveBody`
+      - `footer`: `#/components/schemas/WhatsappMessageInteractiveFooter`
+      - `header`: `#/components/schemas/WhatsappMessageInteractiveHeader`
+      - `type`: `string` (required)
 
 ### `WhatsappMessageInteractiveAction`
 
@@ -554,14 +1088,14 @@
       - Constraints: maxLength=20
     - `buttons`: `array`
       - Description:
-        > Required for Reply Buttons. You can have up to 3 buttons.
-      - Constraints: maxItems=3
+        > Required for Reply Buttons (up to 3) and explicit authentication Direct Send OTP (exactly one `otp` button).
+      - Constraints: minItems=1; maxItems=3
       - Items: `#/components/schemas/WhatsappMessageInteractiveActionButton`
     - `cards`: `array`
       - Description:
         > Required for Carousel Messages.
         > Array of card objects. Minimum of 2, maximum of 10.
-      - Constraints: maxItems=10
+      - Constraints: minItems=2; maxItems=10
       - Items: `#/components/schemas/WhatsappMessageInteractiveActionCard`
     - `catalog_id`: `string`
       - Description:
@@ -572,16 +1106,18 @@
         > Action name.
         > Required for Call-To-Action (CTA) buttons.
         > - `cta_url`: Use for Call-To-Action (CTA) URL buttons.
+        > - `catalog_message`: Use for Catalog Messages.
         > - `send_location`: Use for Location Request buttons.
         > - `flow`: Use for Flow buttons.
         > - `review_and_pay`: Use for Order Details buttons.
         > - `review_order`: Use for Order Status buttons.
         > - `voice_call`: Use for Voice Call buttons.
-      - Constraints: enum=["cta_url", "send_location", "flow", "review_and_pay", "review_order", "voice_call"]
+        > - `request_contact_info`: Use for Request Contact Information buttons.
+      - Constraints: enum=["cta_url", "catalog_message", "send_location", "flow", "review_and_pay", "review_order", "voice_call", "request_contact_info"]
     - `parameters`: `#/components/schemas/WhatsappMessageInteractiveActionParameters`
     - `product_retailer_id`: `string`
       - Description:
-        > Required for Single Product Messages and Multi-Product Messages.
+        > Required for Single Product Messages.
         > Unique identifier of the product in a catalog.
     - `sections`: `array`
       - Description:
@@ -595,13 +1131,69 @@
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionButton`
 - Shape: `object`
   - Description:
-    > A button object in `interactive` messages.
+    > A button object in `interactive` messages. Authentication Direct Send OTP requires exactly one `otp` button and the same code independently in `interactive.body.text`.
+  - `oneOf` composition:
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
+    - `otp`: `#/components/schemas/WhatsappMessageInteractiveActionButtonOtp`
     - `reply`: `object`
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
-        > Only supported type is `reply` (for Reply Button).
-      - Constraints: enum=["reply"]
+        > `reply` for Reply Buttons, or `otp` for authentication Direct Send OTP.
+      - Constraints: enum=["reply", "otp"]
+
+### `WhatsappMessageInteractiveActionButtonOtp`
+
+- Reference: `#/components/schemas/WhatsappMessageInteractiveActionButtonOtp`
+- Shape: `object`
+  - Description:
+    > Explicit Direct Send OTP. Use with `category=authentication`, `type=interactive`, `interactive.type=button`, exactly one `otp` button, and phone-number `to`. Copy-code forbids `autofill_text`, `supported_apps`, and `zero_tap_terms_accepted`. One-tap requires `supported_apps` and forbids terms. Zero-tap requires apps and `zero_tap_terms_accepted=true`. An unsupported device may show a copy-code fallback. This is separate from authentication templates.
+  - Required properties: `code`, `otp_type`
+  - Properties:
+    - `autofill_text`: `string`
+      - Description:
+        > Optional one-tap or zero-tap text; forbidden for copy-code.
+      - Constraints: maxLength=25
+    - `code`: `string` (required)
+      - Description:
+        > 4-10 ASCII letters or digits; include the same code separately in `interactive.body.text`.
+      - Constraints: minLength=4; maxLength=10; pattern="^[A-Za-z0-9]{4,10}$"
+    - `code_expiration_minutes`: `integer`
+      - Description:
+        > Optional OTP code validity in minutes, independent of message `ttlSeconds`. Meta defaults to 10 minutes.
+      - Constraints: minimum=1; maximum=90
+    - `otp_type`: `string` (required)
+      - Constraints: enum=["copy_code", "one_tap", "zero_tap"]
+    - `supported_apps`: `array`
+      - Description:
+        > Required for one-tap and zero-tap; 1-5 unique Android app package names and signing key hashes.
+      - Constraints: minItems=1; maxItems=5
+      - Items: `#/components/schemas/WhatsappMessageInteractiveActionButtonOtpSupportedApp`
+    - `text`: `string`
+      - Description:
+        > Optional copy-code text, without variables, newlines, URLs, formatting, or emoji.
+      - Constraints: maxLength=25
+    - `zero_tap_terms_accepted`: `boolean`
+      - Description:
+        > Required as `true` for zero-tap; omit for copy-code and one-tap.
+      - Constraints: enum=[true]
+
+### `WhatsappMessageInteractiveActionButtonOtpSupportedApp`
+
+- Reference: `#/components/schemas/WhatsappMessageInteractiveActionButtonOtpSupportedApp`
+- Shape: `object`
+  - Required properties: `package_name`, `signature_hash`
+  - Properties:
+    - `package_name`: `string` (required)
+      - Description:
+        > Unique Android application package name.
+      - Constraints: maxLength=224; pattern="^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"
+    - `signature_hash`: `string` (required)
+      - Description:
+        > App signing key hash, 11 characters.
+      - Constraints: minLength=11; maxLength=11; pattern="^[A-Za-z0-9+/=]{11}$"
 
 ### `WhatsappMessageInteractiveActionCard`
 
@@ -609,16 +1201,19 @@
 - Shape: `object`
   - Description:
     > A card object in `interactive` messages. All cards must have the same structure.
+  - Required properties: `card_index`, `type`, `header`, `action`
   - Properties:
-    - `action`: `#/components/schemas/WhatsappMessageInteractiveActionCardAction`
+    - `action`: `#/components/schemas/WhatsappMessageInteractiveActionCardAction` (required)
     - `body`: `#/components/schemas/WhatsappMessageInteractiveActionCardBody`
-    - `card_index`: `number`
+    - `card_index`: `integer` (required)
       - Description:
         > Card index. Unique index for each card (0-9).
-    - `header`: `#/components/schemas/WhatsappMessageInteractiveActionCardHeader`
-    - `type`: `string`
+      - Constraints: minimum=0; maximum=9
+    - `header`: `#/components/schemas/WhatsappMessageInteractiveActionCardHeader` (required)
+    - `type`: `string` (required)
       - Description:
-        > Must be "cta_url".
+        > The card type. Must be `cta_url` for carousel cards with call-to-action URL buttons.
+      - Constraints: enum=["cta_url"]
 
 ### `WhatsappMessageInteractiveActionCardAction`
 
@@ -627,25 +1222,38 @@
   - Description:
     > A button object in `interactive` messages.
     > Cards must include either one URL button, or one or more quick-reply buttons. Button types and numbers must match across all cards (for example, if you define a card with 2 quick-reply buttons, all cards must define exactly 2 quick-reply buttons).
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
   - Properties:
     - `buttons`: `array`
       - Description:
         > Required when card action is quick reply button.
+      - Constraints: minItems=1
       - Items: `#/components/schemas/WhatsappMessageInteractiveActionCardActionButton`
     - `name`: `string`
       - Description:
         > Required when card action is url button. Must be "cta_url".
+      - Constraints: enum=["cta_url"]
     - `parameters`: `#/components/schemas/WhatsappMessageInteractiveActionCardActionParameters`
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Properties:
+      - `buttons`: `array`
+        - Items: `#/components/schemas/WhatsappMessageInteractiveActionCardActionButton`
+      - `name`: `string`
+      - `parameters`: `#/components/schemas/WhatsappMessageInteractiveActionCardActionParameters`
 
 ### `WhatsappMessageInteractiveActionCardActionButton`
 
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionCardActionButton`
 - Shape: `object`
+  - Required properties: `type`, `quick_reply`
   - Properties:
-    - `quick_reply`: `object`
-    - `type`: `string`
+    - `quick_reply`: `object` (required)
+    - `type`: `string` (required)
       - Description:
-        > Must be "quick_reply".
+        > The button type. Must be `quick_reply` for carousel card quick reply buttons.
+      - Constraints: enum=["quick_reply"]
 
 ### `WhatsappMessageInteractiveActionCardActionParameters`
 
@@ -653,13 +1261,14 @@
 - Shape: `object`
   - Description:
     > Required when card action is url button. Only support `display_text` and `url`. Button display text Max 20 chars.
+  - Required properties: `display_text`, `url`
   - Properties:
-    - `display_text`: `string`
+    - `display_text`: `string` (required)
       - Description:
         > Text of the CTA URL button.
         > Maximum length: 20 bytes.
       - Constraints: maxLength=20; example="See Docs"
-    - `url`: `string`
+    - `url`: `string` (required)
       - Description:
         > URL of the CTA URL button.
       - Constraints: example="https://developers.facebook.com/docs/whatsapp"
@@ -670,8 +1279,9 @@
 - Shape: `object`
   - Description:
     > Optional for card.
+  - Required properties: `text`
   - Properties:
-    - `text`: `string`
+    - `text`: `string` (required)
       - Description:
         > Max 160 chars, and up to 2 line breaks.
       - Constraints: maxLength=160
@@ -680,16 +1290,23 @@
 
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionCardHeader`
 - Shape: `object`
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
-    - `image`: `#/components/schemas/WhatsappMessageMedia`
-    - `type`: `string`
+    - `image`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+    - `type`: `string` (required)
       - Description:
-        > **Required.**
-        > The header type you would like to use.
-        > - `video`: Used for Reply Buttons.
-        > - `image`: Used for Reply Buttons.
+        > The media type for the carousel card header. Must be either `image` or `video`.
       - Constraints: enum=["image", "video"]
-    - `video`: `#/components/schemas/WhatsappMessageMedia`
+    - `video`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`
+    - Properties:
+      - `image`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+      - `type`: `string` (required)
+      - `video`: `#/components/schemas/WhatsappMessageInteractiveMedia`
 
 ### `WhatsappMessageInteractiveActionParameters`
 
@@ -701,7 +1318,7 @@
   - Properties:
     - `beneficiaries`: `array`
       - Description:
-        > Required for `review_and_pay` buttons.
+        > Required for `physical-goods` orders sent with `review_and_pay` buttons.
         > An array of beneficiaries for this order.
         > A beneficiary is an intended recipient for shipping the physical goods in the order.
         > Beneficiary information isn't shown to users but is needed for legal and compliance reasons.
@@ -711,6 +1328,7 @@
         > Required for `review_and_pay` buttons.
         > The currency for this order.
         > Currently the only supported value is `INR`.
+      - Constraints: enum=["INR"]
     - `display_text`: `string`
       - Description:
         > Text of the CTA URL button.
@@ -720,10 +1338,10 @@
       - Description:
         > Use for `flow` buttons.
         > Either `navigate` or `data_exchange`. Defaults to `navigate`.
-      - Constraints: example="navigate"
+      - Constraints: enum=["navigate", "data_exchange"]; example="navigate"
     - `flow_action_payload`: `object`
       - Description:
-        > Required if `flow_action` is `navigate`. Should be omitted otherwise.
+        > Optional when `flow_action` is `navigate`. Use it to select an entry screen and provide initial screen data. If omitted, WhatsApp opens the Flow at its default entry screen. Omit this field for other actions.
     - `flow_cta`: `string`
       - Description:
         > Required for `flow` buttons.
@@ -736,6 +1354,7 @@
       - Description:
         > Use for `flow` buttons.
         > Value must be "3".
+      - Constraints: enum=["3"]
     - `flow_name`: `string`
       - Description:
         > Conditionally required for `flow` buttons.
@@ -774,6 +1393,7 @@
       - Description:
         > Required for `review_and_pay` buttons.
         > The type of goods being paid for in this order. Current supported options are `digital-goods` and `physical-goods`.
+      - Constraints: enum=["digital-goods", "physical-goods"]
     - `url`: `string`
       - Description:
         > URL of the CTA URL button.
@@ -796,7 +1416,7 @@
       - Description:
         > Contains a list of rows. You can have a total of 10 rows across your sections.
         > Each row must have a title (Maximum length: 24 characters) and an ID (Maximum length: 200 characters). You can add a description (Maximum length: 72 characters), but it is optional.
-      - Constraints: maxItems=10
+      - Constraints: minItems=1; maxItems=10
       - Items: `#/components/schemas/WhatsappMessageInteractiveActionSectionRow`
     - `title`: `string`
       - Description:
@@ -808,8 +1428,9 @@
 
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionSectionProductItem`
 - Shape: `object`
+  - Required properties: `product_retailer_id`
   - Properties:
-    - `product_retailer_id`: `string`
+    - `product_retailer_id`: `string` (required)
       - Description:
         > Required for Multi-Product Messages.
         > Unique identifier of the product in a catalog.
@@ -818,16 +1439,17 @@
 
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionSectionRow`
 - Shape: `object`
+  - Required properties: `id`, `title`
   - Properties:
     - `description`: `string`
       - Description:
         > Row description content. Maximum length: 72 characters.
       - Constraints: maxLength=72
-    - `id`: `string`
+    - `id`: `string` (required)
       - Description:
         > Unique row ID. Maximum length: 200 characters.
       - Constraints: maxLength=200
-    - `title`: `string`
+    - `title`: `string` (required)
       - Description:
         > Row title content. Maximum length: 24 characters.
       - Constraints: maxLength=24
@@ -838,8 +1460,9 @@
 - Shape: `object`
   - Description:
     > Optional for type `product`. Required for other message types.
+  - Required properties: `text`
   - Properties:
-    - `text`: `string`
+    - `text`: `string` (required)
       - Description:
         > The body content of the message. Emojis and markdown are supported. Maximum length: 1024 characters.
       - Constraints: maxLength=1024
@@ -850,8 +1473,9 @@
 - Shape: `object`
   - Description:
     > Optional. An object with the footer of the message.
+  - Required properties: `text`
   - Properties:
-    - `text`: `string`
+    - `text`: `string` (required)
       - Description:
         > The footer content. Emojis and markdown are supported. Links are supported. Maximum length: 60 characters.
       - Constraints: maxLength=60
@@ -862,23 +1486,141 @@
 - Shape: `object`
   - Description:
     > Required for type `product_list`. Optional for other types.
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
-    - `document`: `#/components/schemas/WhatsappMessageMedia`
-    - `image`: `#/components/schemas/WhatsappMessageMedia`
+    - `document`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+    - `image`: `#/components/schemas/WhatsappMessageInteractiveMedia`
     - `text`: `string`
       - Description:
         > Text for the header. Formatting allows emojis, but not markdown.
       - Constraints: maxLength=60
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
-        > **Required.**
-        > The header type you would like to use.
-        > - `text`: Used for List Messages, Reply Buttons, and Multi-Product Messages.
-        > - `video`: Used for Reply Buttons.
-        > - `image`: Used for Reply Buttons.
-        > - `document`: Used for Reply Buttons.
+        > The media type for the interactive message header. Determines which media field should be populated (text, image, video, or document).
       - Constraints: enum=["text", "image", "video", "document"]
-    - `video`: `#/components/schemas/WhatsappMessageMedia`
+    - `video`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`
+    - Properties:
+      - `document`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+      - `image`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+      - `text`: `string`
+      - `type`: `string` (required)
+      - `video`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+
+### `WhatsappMessageInteractiveMedia`
+
+- Reference: `#/components/schemas/WhatsappMessageInteractiveMedia`
+- Shape: `object`
+  - Description:
+    > Media used in an interactive message header. Requests must reference an HTTPS URL. Responses may include the uploaded WhatsApp media ID for compatibility.
+  - Properties:
+    - `caption`: `string`
+      - Description:
+        > Optional media caption.
+    - `filename`: `string`
+      - Description:
+        > Optional filename for document media.
+    - `id`: `string`
+      - Description:
+        > Uploaded WhatsApp media ID returned in message responses. This response-only field cannot be used to send an interactive message header.
+      - Constraints: readOnly=true
+    - `link`: `string (uri)`
+      - Description:
+        > Publicly accessible HTTPS URL of the media resource.
+      - Constraints: pattern="^https://"
+
+### `WhatsappMessageInteractiveSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageInteractiveSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `interactive`
+  - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `interactive`: `#/components/schemas/WhatsappMessageInteractive` (required)
+      - Description:
+        > The interactive message object containing buttons, lists, or other interactive elements that allow recipients to respond with structured input.
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `interactive` for this request body variant.
+      - Constraints: enum=["interactive"]; example="interactive"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+  - Constraints: example={"from": "+16315551111", "interactive": {"action": {"buttons": [{"reply": {"id": "yes", "title": "Yes"}, "type": "reply"}]}, "body": {"text": "Do you want to continue?"}, "type": "button"}, "to": "+16315551111", "type": "interactive"}
 
 ### `WhatsappMessageLocation`
 
@@ -901,6 +1643,93 @@
       - Description:
         > Name of the location.
 
+### `WhatsappMessageLocationSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageLocationSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `location`
+  - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `location`: `#/components/schemas/WhatsappMessageLocation` (required)
+      - Description:
+        > The location message object containing latitude, longitude, and optional name and address of the location to send.
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `location` for this request body variant.
+      - Constraints: enum=["location"]; example="location"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+  - Constraints: example={"from": "+16315551111", "location": {"address": "1600 Amphitheatre Pkwy, Mountain View, CA", "latitude": 37.422, "longitude": -122.084, "name": "Googleplex"}, "to": "+16315551111", "type": "location"}
+
 ### `WhatsappMessageMedia`
 
 - Reference: `#/components/schemas/WhatsappMessageMedia`
@@ -912,6 +1741,9 @@
     > **Note**: Either `id` or `link` must be provided, but not both. These parameters are mutually exclusive.
     >
     > Reference: [WhatsApp Cloud API Media Object](https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages#media-object)
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
   - Properties:
     - `caption`: `string`
       - Description:
@@ -925,7 +1757,7 @@
         >
         > Provide the media object ID obtained from WhatsApp media upload API (https://docs.ycloud.com/reference/whatsapp_media-upload#/).
         >
-        > Note: Either `id` or `link` must be provided. If both are provided, `id` takes precedence.
+        > Note: Either `id` or `link` must be provided. Do not provide both.
     - `link`: `string`
       - Description:
         > **Use this when sending media directly from your server.**
@@ -934,7 +1766,17 @@
         >
         > Note: WhatsApp Cloud API caches media resources for 10 minutes. To ensure latest content, add random query strings to the URL.
         >
-        > Note: Either `id` or `link` must be provided. If both are provided, `id` takes precedence and `link` will be ignored.
+        > Note: Either `id` or `link` must be provided. Do not provide both.
+    - `voice`: `boolean`
+      - Description:
+        > Whether to send an `audio` message as a WhatsApp voice message. Set to `true` for a voice message. Set to `false`, or omit this field, to send the audio as a regular attachment. This field applies only when the enclosing message `type` is `audio`.
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Properties:
+      - `caption`: `string`
+      - `filename`: `string`
+      - `id`: `string`
+      - `link`: `string`
+      - `voice`: `boolean`
 
 ### `WhatsappMessageOrderAmount`
 
@@ -1251,22 +2093,22 @@
       - Description:
         > **Required** when you send a `reaction` message. Set it to `""` if you want to remove the emoji.
         > **Optional** when you received a message from a user. This field is included when a user reacts to messages with an emoji. Otherwise, it indicates a user removed the emoji.
+    - `externalId`: `string`
+      - Description:
+        > The externalId of the original message, returned only in inbound Reaction webhooks. Omitted if unavailable or inaccessible to the receiving endpoint. Not used when sending messages.
+      - Constraints: readOnly=true; example="order-notice-123"
     - `message_id`: `string` (required)
       - Description:
         > Specifies the `wamid` of the message received that contained the reaction.
       - Constraints: example="wamid.BgNODYxN..."
 
-### `WhatsappMessageSendRequest`
+### `WhatsappMessageReactionSendRequest`
 
-- Reference: `#/components/schemas/WhatsappMessageSendRequest`
+- Reference: `#/components/schemas/WhatsappMessageReactionSendRequest`
 - Shape: `object`
-  - Description:
-    > Provide exactly one of `to` or `recipient`. If both are provided, `to` takes precedence and `recipient` is ignored.
-  - Required properties: `from`, `type`
+  - Required properties: `from`, `type`, `reaction`
   - Properties:
-    - `audio`: `#/components/schemas/WhatsappMessageMedia`
-      - Description:
-        > Required when `type` is `audio`.
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
     - `category`: `string`
       - Description:
         > **Optional.**
@@ -1274,19 +2116,12 @@
         >
         > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
         >
-        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send only supports `text` messages.
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
       - Constraints: enum=["utility", "authentication"]; example="utility"
-    - `contacts`: `array`
-      - Description:
-        > Required when `type` is `contacts`.
-      - Items: `#/components/schemas/WhatsappMessageContact`
     - `context`: `#/components/schemas/WhatsappMessageContext`
     - `customerProfile`: `#/components/schemas/WhatsappProfile`
       - Description:
         > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
-    - `document`: `#/components/schemas/WhatsappMessageMedia`
-      - Description:
-        > Required when `type` is `document`.
     - `externalId`: `string`
       - Description:
         > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
@@ -1310,31 +2145,20 @@
       - Description:
         > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
       - Constraints: example="+16315551111"
-    - `image`: `#/components/schemas/WhatsappMessageMedia`
+    - `reaction`: `#/components/schemas/WhatsappMessageReaction` (required)
       - Description:
-        > Required when `type` is `image`.
-    - `interactive`: `#/components/schemas/WhatsappMessageInteractive`
-      - Description:
-        > Required when `type` is `interactive`.
-    - `location`: `#/components/schemas/WhatsappMessageLocation`
-      - Description:
-        > Required when `type` is `location`.
-    - `reaction`: `#/components/schemas/WhatsappMessageReaction`
-      - Description:
-        > Required when `type` is `reaction`.
+        > The reaction message object containing the emoji and the message ID of the message to react to.
     - `recipient`: `string`
       - Description:
         > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
       - Constraints: example="US.1234"
-    - `sticker`: `#/components/schemas/WhatsappMessageMedia`
+    - `templateName`: `string`
       - Description:
-        > Required when `type` is sticker.
-    - `template`: `#/components/schemas/WhatsappMessageTemplate`
-      - Description:
-        > Required when `type` is `template`.
-    - `text`: `#/components/schemas/WhatsappMessageText`
-      - Description:
-        > Required when `type` is `text`.
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
     - `to`: `string`
       - Description:
         > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
@@ -1346,13 +2170,16 @@
         >
         > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
       - Constraints: minimum=30; maximum=43200; example=600
-    - `type`: `#/components/schemas/WhatsappMessageType` (required)
+    - `type`: `string` (required)
+      - Description:
+        > Must be `reaction` for this request body variant.
+      - Constraints: enum=["reaction"]; example="reaction"
     - `useDirectSend`: `boolean`
       - Description:
         > **Optional.**
         > Whether to send the message through Direct Send. Defaults to `false`.
         >
-        > Set this to `true` to send the message through Direct Send when the sender WABA is enabled for Direct Send.
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
         >
         > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
         >
@@ -1360,9 +2187,52 @@
         > - Interactive Call-to-Action URL button messages
         > - Interactive reply button messages
       - Constraints: default=false
-    - `video`: `#/components/schemas/WhatsappMessageMedia`
+  - Constraints: example={"from": "+16315551111", "reaction": {"emoji": "👍", "message_id": "wamid.BgNODYxN..."}, "to": "+16315551111", "type": "reaction"}
+
+### `WhatsappMessageSamplesRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageSamplesRequest`
+- Shape: inline schema
+  - Description:
+    > One representative Utility Direct Send sample. Supply the object matching `type`.
+    > Do not include `from`, `to`, or `category`. Text and interactive bodies support up to 1024 characters.
+    > Samples use text headers, with up to 60 characters in the header or footer.
+  - `oneOf` composition:
+    - `object`
+    - `object`
+
+### `WhatsappMessageSamplesResponse`
+
+- Reference: `#/components/schemas/WhatsappMessageSamplesResponse`
+- Shape: `object`
+  - Properties:
+    - `category`: `string`
       - Description:
-        > Required when `type` is `video`.
+        > The category Meta detected for the sample. Use utility content for Utility Direct Send.
+      - Constraints: enum=["UTILITY", "MARKETING", "AUTHENTICATION"]; example="UTILITY"
+    - `success`: `boolean`
+      - Description:
+        > Whether Meta successfully processed the sample.
+      - Constraints: example=true
+
+### `WhatsappMessageSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageSendRequest`
+- Shape: inline schema
+  - Description:
+    > Set `type`, then choose the matching message schema branch below. Each branch shows the common fields plus the matching content field required for that message type. At least one of `to` or `recipient` is required. If both are provided, `to` takes precedence and `recipient` is ignored.
+  - `oneOf` composition:
+    - `#/components/schemas/WhatsappMessageTemplateSendRequest`
+    - `#/components/schemas/WhatsappMessageTextSendRequest`
+    - `#/components/schemas/WhatsappMessageImageSendRequest`
+    - `#/components/schemas/WhatsappMessageVideoSendRequest`
+    - `#/components/schemas/WhatsappMessageAudioSendRequest`
+    - `#/components/schemas/WhatsappMessageDocumentSendRequest`
+    - `#/components/schemas/WhatsappMessageStickerSendRequest`
+    - `#/components/schemas/WhatsappMessageLocationSendRequest`
+    - `#/components/schemas/WhatsappMessageInteractiveSendRequest`
+    - `#/components/schemas/WhatsappMessageContactsSendRequest`
+    - `#/components/schemas/WhatsappMessageReactionSendRequest`
 
 ### `WhatsappMessageStatus`
 
@@ -1376,6 +2246,93 @@
     > - `delivered`: A message sent by your business was delivered to the user's device.
     > - `read`: A message sent by your business was read by the user.
   - Constraints: enum=["accepted", "failed", "sent", "delivered", "read"]
+
+### `WhatsappMessageStickerSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageStickerSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `sticker`
+  - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `sticker`: `#/components/schemas/WhatsappMessageMedia` (required)
+      - Description:
+        > The sticker message object containing the media ID or link for the sticker to send. Only static and animated stickers in WebP format are supported.
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `sticker` for this request body variant.
+      - Constraints: enum=["sticker"]; example="sticker"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+  - Constraints: example={"from": "+16315551111", "sticker": {"id": "MEDIA_ID"}, "to": "+16315551111", "type": "sticker"}
 
 ### `WhatsappMessageTemplate`
 
@@ -1444,8 +2401,9 @@
 - Shape: `object`
   - Description:
     > Card component containing the parameters of the message.
+  - Required properties: `card_index`
   - Properties:
-    - `card_index`: `integer (int32)`
+    - `card_index`: `integer (int32)` (required)
       - Description:
         > **Required.**
         > Zero-indexed order in which card appears within the card carousel. 0 indicates first card, 1 indicates second card, etc.
@@ -1490,6 +2448,20 @@
 
 - Reference: `#/components/schemas/WhatsappMessageTemplateComponentParameter`
 - Shape: `object`
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
     - `action`: `#/components/schemas/WhatsappMessageTemplateComponentParameterAction`
     - `coupon_code`: `string`
@@ -1506,7 +2478,7 @@
       - Description:
         > **Required when `type` = `group_id`.**
         > WhatsApp group ID used by group invite link templates.
-      - Constraints: example="120363345678901234@g.us"
+      - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
     - `image`: `#/components/schemas/WhatsappMessageMedia`
       - Description:
         > **Required when the template `HEADER` format is `IMAGE`.**
@@ -1524,7 +2496,7 @@
         > **Required when `type` = `text`.**
         > The message's text. For the header component, the character limit is 60 characters. For the body component, the character limit is 1024 characters.
         > For url buttons, it indicates the developer-provided suffix that is appended to the predefined prefix URL in the template.
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
         > **Required.**
         > Component parameter type.
@@ -1544,6 +2516,22 @@
     - `video`: `#/components/schemas/WhatsappMessageMedia`
       - Description:
         > **Required when the template `HEADER` format is `VIDEO`.**
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`
+    - Properties:
+      - `action`: `#/components/schemas/WhatsappMessageTemplateComponentParameterAction`
+      - `coupon_code`: `string`
+      - `document`: `#/components/schemas/WhatsappMessageMedia`
+      - `gif`: `#/components/schemas/WhatsappMessageMedia`
+      - `group_id`: `string`
+      - `image`: `#/components/schemas/WhatsappMessageMedia`
+      - `limited_time_offer`: `#/components/schemas/WhatsappMessageTemplateComponentParameterLimitedTimeOffer`
+      - `location`: `#/components/schemas/WhatsappMessageLocation`
+      - `order_status`: `#/components/schemas/WhatsappMessageOrderStatus`
+      - `payload`: `string`
+      - `text`: `string`
+      - `type`: `string` (required)
+      - `video`: `#/components/schemas/WhatsappMessageMedia`
 
 ### `WhatsappMessageTemplateComponentParameterAction`
 
@@ -1556,7 +2544,6 @@
       - Description:
         > Use for `FLOW` buttons.
         > JSON object with the data payload for the first screen.
-      - Constraints: additionalProperties={"type": "object"}
     - `flow_token`: `string`
       - Description:
         > Use for `FLOW` buttons.
@@ -1599,8 +2586,9 @@
 
 - Reference: `#/components/schemas/WhatsappMessageTemplateComponentParameterActionSectionProductItem`
 - Shape: `object`
+  - Required properties: `product_retailer_id`
   - Properties:
-    - `product_retailer_id`: `string`
+    - `product_retailer_id`: `string` (required)
       - Description:
         > SKU number of the item you want to appear in the section.
         > SKU numbers are labeled as **Content ID** in the [Commerce Manager](https://business.facebook.com/commerce).
@@ -1611,12 +2599,100 @@
 - Shape: `object`
   - Description:
     > Required if template uses offer expiration details.
+  - Required properties: `expiration_time_ms`
   - Properties:
-    - `expiration_time_ms`: `integer (int64)`
+    - `expiration_time_ms`: `integer (int64)` (required)
       - Description:
         > **Required.**
         > Offer code expiration time as a UNIX timestamp in milliseconds.
       - Constraints: example="1698562800000"
+
+### `WhatsappMessageTemplateSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageTemplateSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `template`
+  - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `template`: `#/components/schemas/WhatsappMessageTemplate` (required)
+      - Description:
+        > The WhatsApp template message object containing the template name, language, and optional component parameters for variable substitution in the template.
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). An explicit value overrides the template TTL. If omitted, YCloud inherits a positive template TTL up to 43200 seconds; otherwise, Meta uses its default TTL. An inherited value below 30 seconds fails validation.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `template` for this request body variant.
+      - Constraints: enum=["template"]; example="template"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+  - Constraints: example={"from": "+16315551111", "template": {"language": {"code": "en", "policy": "deterministic"}, "name": "sample_whatsapp_template"}, "to": "+16315551111", "type": "template"}
 
 ### `WhatsappMessageText`
 
@@ -1643,6 +2719,93 @@
         > - The user adds the business phone number to their address book and initiates a conversation.
         > Default: `false`.
 
+### `WhatsappMessageTextSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageTextSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `text`
+  - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `text`: `#/components/schemas/WhatsappMessageText` (required)
+      - Description:
+        > The text message object containing the message body text to send to the recipient.
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `text` for this request body variant.
+      - Constraints: enum=["text"]; example="text"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+  - Constraints: example={"from": "+16315551111", "text": {"body": "Hello from YCloud!"}, "to": "+16315551111", "type": "text"}
+
 ### `WhatsappMessageType`
 
 - Reference: `#/components/schemas/WhatsappMessageType`
@@ -1651,6 +2814,93 @@
     > WhatsApp outbound message type.
     > See also [WhatsApp messages](https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages).
   - Constraints: enum=["template", "text", "image", "audio", "video", "document", "sticker", "location", "interactive", "contacts", "reaction"]
+
+### `WhatsappMessageVideoSendRequest`
+
+- Reference: `#/components/schemas/WhatsappMessageVideoSendRequest`
+- Shape: `object`
+  - Required properties: `from`, `type`, `video`
+  - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappMessageBidSpec`
+    - `category`: `string`
+      - Description:
+        > **Optional.**
+        > Indicates the category of the message to be sent with Direct Send. Supported values are `utility` and `authentication`.
+        >
+        > Use `utility` for business-initiated utility messages. Messages sent with `utility` are charged at utility rates.
+        >
+        > Use `authentication` for business-initiated authentication messages. Messages sent with `authentication` are charged at authentication rates. Authentication Direct Send supports `text` or an explicit interactive OTP button (`copy_code`, `one_tap`, `zero_tap`). OTP requires phone-number `to`; `recipient` alone is unsupported. Authentication templates cannot be converted to Direct Send.
+      - Constraints: enum=["utility", "authentication"]; example="utility"
+    - `context`: `#/components/schemas/WhatsappMessageContext`
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+      - Description:
+        > The recipient's profile information. Used to persist WhatsApp username in username-only or BSUID send scenarios.
+    - `externalId`: `string`
+      - Description:
+        > A unique (recommended) string to reference the object. This can be an order number or similar, and can be used to reconcile the object with your internal systems.
+    - `filterBlocked`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users in your block list. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user is in your block list, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_IN_BLOCK_LIST`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `filterUnsubscribed`: `boolean`
+      - Description:
+        > **Optional.**
+        > If set to `true`, the message will not be sent to users who have unsubscribed from your account. Defaults to `false`.
+        >
+        > Only use for `POST /v2/whatsapp/messages`. If the user has unsubscribed, we will push webhook notifications with `whatsappMessage.errorCode` set to `RECIPIENT_UNSUBSCRIBED`.
+        >
+        > Not applicable to `POST /v2/whatsapp/messages/sendDirectly`.
+    - `from`: `string` (required)
+      - Description:
+        > The sender's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+      - Constraints: example="+16315551111"
+    - `recipient`: `string`
+      - Description:
+        > The recipient's WhatsApp Business-scoped user ID (BSUID) or parent BSUID. Required when `to` is not provided.
+      - Constraints: example="US.1234"
+    - `templateName`: `string`
+      - Description:
+        > **Optional.**
+        > Business-defined template name for a Utility Direct Send message submitted through synchronous `POST /v2/whatsapp/messages/sendDirectly` or asynchronous `POST /v2/whatsapp/messages`.
+        > The value is case-sensitive and may contain only lowercase letters, digits, and underscores. It does not enable Direct Send by itself. When Direct Send is not selected, this field is ignored.
+        > The name must not already be used by a non-Direct-Send template in the sender WABA. A conflict is rejected before the synchronous provider call or asynchronous acceptance, so an asynchronous conflict does not return a message ID. This field is not supported for Authentication Direct Send.
+      - Constraints: example="order_update_ds"
+    - `to`: `string`
+      - Description:
+        > The recipient's phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format. Required when `recipient` is not provided.
+      - Constraints: example="+16315551111"
+    - `ttlSeconds`: `integer`
+      - Description:
+        > **Optional.**
+        > Message time-to-live in seconds for Direct Send `utility` or `authentication` messages.
+        >
+        > The supported range is 30 seconds to 43200 seconds (12 hours). If omitted, the default Direct Send TTL is used.
+      - Constraints: minimum=30; maximum=43200; example=600
+    - `type`: `string` (required)
+      - Description:
+        > Must be `video` for this request body variant.
+      - Constraints: enum=["video"]; example="video"
+    - `useDirectSend`: `boolean`
+      - Description:
+        > **Optional.**
+        > Whether to send the message through Direct Send. Defaults to `false`.
+        >
+        > Set this to `true` to send the message through Direct Send. Utility Direct Send is in public beta; no allowlist or access application is required. See [Utility Direct Send](/en/api-reference/guides/whatsapp-platform/best-practices/direct-send).
+        >
+        > For template messages, the template must be convertible to a Direct Send message type. Supported Direct Send message types for template conversion are:
+        >
+        > - Text messages
+        > - Interactive Call-to-Action URL button messages
+        > - Interactive reply button messages
+      - Constraints: default=false
+    - `video`: `#/components/schemas/WhatsappMessageMedia` (required)
+      - Description:
+        > The video message object containing the media ID or link and optional caption for the video to send.
+  - Constraints: example={"from": "+16315551111", "to": "+16315551111", "type": "video", "video": {"caption": "Product video", "id": "MEDIA_ID"}}
 
 ### `WhatsappPricingCategory`
 
@@ -1667,7 +2917,8 @@
     > - `service`: Indicates the conversation was billed at service rate.
     >
     > See also [Conversation-Based Pricing](https://developers.facebook.com/docs/whatsapp/pricing).
-  - Constraints: enum=["referral_conversion", "authentication", "authentication_international", "marketing", "marketing_lite", "utility", "service"]
+    > - `marketing_lite_bidding`: A marketing message billed through Marketing Lite bidding (Max Price).
+  - Constraints: enum=["referral_conversion", "authentication", "authentication_international", "marketing", "marketing_lite", "utility", "service", "marketing_lite_bidding"]
 
 ### `WhatsappPricingModel`
 

@@ -4,7 +4,7 @@
 ## Provenance
 
 - Source: `ycloud-api-v2.yaml` (pinned release snapshot).
-- Source SHA-256: `8592bd4cc37186655a480dd86ce6bac6731543727327a2871d9103a0b8ed9e81`
+- Source SHA-256: `c72af0a668eb4ed239d7586b316a762c645fdfdf059876f490381ff567244474`
 - OpenAPI version: `3.0.0`
 - API info.version: `v2`
 - This derived reference does not replace the upstream API Owner's canonical source.
@@ -22,6 +22,8 @@
 - Summary: Create a template
 - Description:
   > Creates a WhatsApp template.
+  >
+  > Include `limited_time_offer` only in a component whose `type` is `LIMITED_TIME_OFFER`. Other component types do not require this object or its `text` field.
 - Parameters: none
 - Request body: required
   - `application/json`: `#/components/schemas/WhatsappTemplateCreateRequest`
@@ -278,6 +280,12 @@
       - Description:
         > A human-readable representation of the error. It is intended as an aid to developers and is not suitable for exposure to end users.
       - Constraints: example="The requested resource does not exist."
+    - `messengerApiError`: `#/components/schemas/MessengerApiError`
+      - Description:
+        > Numeric Meta diagnostics for a confirmed Messenger submission refusal. Omitted when unavailable.
+    - `metaBusinessAgentApiError`: `#/components/schemas/MetaBusinessAgentApiError`
+      - Description:
+        > Sanitized upstream details returned when a Meta Business Agent request fails.
     - `requestId`: `string`
       - Description:
         > Each API request has an associated request ID. It conveys the response header `YCloud-Request-ID` used for the convenience of the consumer.
@@ -303,6 +311,38 @@
   - Required properties: `error`
   - Properties:
     - `error`: `#/components/schemas/Error` (required)
+      - Description:
+        > Contains the error code and human-readable message for the API error.
+
+### `MessengerApiError`
+
+- Reference: `#/components/schemas/MessengerApiError`
+- Shape: `object`
+  - Description:
+    > Numeric provider diagnostics only. Does not contain raw Meta error text or access credentials.
+  - Required properties: `code`
+  - Properties:
+    - `code`: `string` (required)
+      - Description:
+        > Meta error code, encoded as a string.
+      - Constraints: example="100"
+    - `subcode`: `string`
+      - Description:
+        > Meta error subcode, encoded as a string. Omitted if Meta did not provide it.
+      - Constraints: example="2018276"
+
+### `MetaBusinessAgentApiError`
+
+- Reference: `#/components/schemas/MetaBusinessAgentApiError`
+- Shape: `object`
+  - Description:
+    > Sanitized details from a failed Meta Business Agent upstream request.
+  - Properties:
+    - `detail`: `string`
+    - `requestId`: `string`
+    - `status`: `integer (int32)`
+    - `title`: `string`
+    - `type`: `string`
 
 ### `Page`
 
@@ -343,7 +383,7 @@
       - Description:
         > An error code.
       - Constraints: example=200002
-    - `error_data`: `object`
+    - `error_data`: inline schema
       - Description:
         > Additional data about the error. A string or map.
         > - For template APIs, this field is a string describing the reason for the error.
@@ -377,6 +417,23 @@
         > Error type.
       - Constraints: example="OAuthException"
 
+### `WhatsappCountryPriceAdjustment`
+
+- Reference: `#/components/schemas/WhatsappCountryPriceAdjustment`
+- Shape: `object`
+  - Description:
+    > A template bid multiplier for one recipient country.
+  - Required properties: `countryCode`, `multiplier`
+  - Properties:
+    - `countryCode`: `string` (required)
+      - Description:
+        > An uppercase ISO 3166-1 alpha-2 country code. Each country may appear only once in the list.
+      - Constraints: pattern="^[A-Z]{2}$"; example="IN"
+    - `multiplier`: `string` (required)
+      - Description:
+        > Multiplier applied to the base maxBid for this country. Must be greater than 0 and at most 10, with at most 4 decimal places.
+      - Constraints: pattern="^(?=.*[1-9])(?:0*[0-9](?:\\.[0-9]{1,4})?|0*10(?:\\.0{1,4})?)$"; example="1.2"
+
 ### `WhatsappTemplate`
 
 - Reference: `#/components/schemas/WhatsappTemplate`
@@ -385,6 +442,8 @@
     > See [WhatsApp Templates](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates).
   - Required properties: `wabaId`, `name`, `language`
   - Properties:
+    - `bidSpec`: `allOf` composition
+      - Constraints: readOnly=true
     - `category`: `#/components/schemas/WhatsappTemplateCategory`
     - `components`: `array`
       - Description:
@@ -563,6 +622,42 @@
     - `wabaId`: `string` (required)
       - Constraints: example="102012345678901"
 
+### `WhatsappTemplateBidSpec`
+
+- Reference: `#/components/schemas/WhatsappTemplateBidSpec`
+- Shape: `object`
+  - Description:
+    > Max Price configuration for a MARKETING template. When provided on creation, a valid maxBid is required. Omit bidSpec on creation to use rate-card pricing.
+  - Required properties: `maxBid`
+  - Properties:
+    - `countryPriceAdjustments`: `array`
+      - Description:
+        > Complete list of overrides for up to 50 distinct countries. Unlisted countries use a multiplier of 1. The submitted list replaces the locally stored list; omitting it or sending an empty list does not explicitly clear country overrides already stored by Meta. To remove all bidding settings, edit the template with bidSpec: {}.
+      - Constraints: maxItems=50
+      - Items: `#/components/schemas/WhatsappCountryPriceAdjustment`
+    - `maxBid`: `string` (required)
+      - Description:
+        > Base maximum price per delivered marketing message, in your YCloud billing currency, before country and per-message multipliers. Must be greater than 0, with at most 4 decimal places. This is a price ceiling, not a fixed charge.
+      - Constraints: pattern="^(?=.*[1-9])[0-9]+(?:\\.[0-9]{1,4})?$"; example="0.05"
+
+### `WhatsappTemplateBidSpecUpdate`
+
+- Reference: `#/components/schemas/WhatsappTemplateBidSpecUpdate`
+- Shape: `object`
+  - Description:
+    > Add or update Max Price on a MARKETING template, including a template created without it. Omit bidSpec or send null to preserve the current configuration. Send {} to clear all bidding settings; an object whose properties are all null also clears them. If any property is non-null, a valid maxBid is required. Empty strings and empty arrays are not clearing instructions. Include the components to retain and follow the existing template-status and Meta validation rules.
+  - Properties:
+    - `countryPriceAdjustments`: `array`
+      - Description:
+        > Complete list of overrides for up to 50 distinct countries. Unlisted countries use a multiplier of 1. The submitted list replaces the locally stored list; omitting it or sending an empty list does not explicitly clear country overrides already stored by Meta. To remove all bidding settings, edit the template with bidSpec: {}.
+      - Constraints: maxItems=50; nullable=true
+      - Items: `#/components/schemas/WhatsappCountryPriceAdjustment`
+    - `maxBid`: `string`
+      - Description:
+        > Base maximum price per delivered marketing message, in your YCloud billing currency, before country and per-message multipliers. Must be greater than 0, with at most 4 decimal places. This is a price ceiling, not a fixed charge.
+      - Constraints: pattern="^(?=.*[1-9])[0-9]+(?:\\.[0-9]{1,4})?$"; nullable=true; example="0.05"
+  - Constraints: nullable=true
+
 ### `WhatsappTemplateCategory`
 
 - Reference: `#/components/schemas/WhatsappTemplateCategory`
@@ -578,6 +673,12 @@
 
 - Reference: `#/components/schemas/WhatsappTemplateComponent`
 - Shape: `object`
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
     - `add_security_recommendation`: `boolean`
       - Description:
@@ -588,13 +689,13 @@
         > **Required for type `BUTTONS`.**
         > Buttons are optional interactive components that perform specific actions when tapped. Templates can have a mixture of up to 10 button components total, although there are limits to individual buttons of the same type as well as combination limits.
         > If a template has more than three buttons, two buttons will appear in the delivered message and the remaining buttons will be replaced with a **See all options** button. Tapping the **See all options** button reveals the remaining buttons.
-      - Constraints: maxItems=10
+      - Constraints: minItems=1; maxItems=10
       - Items: `#/components/schemas/WhatsappTemplateComponentButton`
     - `cards`: `array`
       - Description:
         > **Required for type `CAROUSEL`.**
         > Carousel templates support up to 10 carousel cards.
-      - Constraints: maxItems=10
+      - Constraints: minItems=1; maxItems=10
       - Items: `#/components/schemas/WhatsappTemplateComponentCard`
     - `code_expiration_minutes`: `integer (int32)`
       - Description:
@@ -616,7 +717,7 @@
         > For footer text (type = `FOOTER`), maximum 60 characters.
         > For card body text (`CAROUSEL` card component type = `BODY`), maximum 160 characters.
       - Constraints: maxLength=1024
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
         > **Required.** Template component type.
         > - `BODY`: Body components are text-only components and are required by all templates. Templates are limited to one body component.
@@ -627,11 +728,35 @@
         > - `CAROUSEL`: Carousel templates allow you to send a single text message (1), accompanied by a set of up to 10 carousel cards (2) in a horizontally scrollable view.
         > - `CALL_PERMISSION_REQUEST`: Sending a template message allows you to initiate a user conversation with a call permission request.
       - Constraints: enum=["BODY", "HEADER", "FOOTER", "BUTTONS", "LIMITED_TIME_OFFER", "CAROUSEL", "CALL_PERMISSION_REQUEST"]
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`
+    - Properties:
+      - `add_security_recommendation`: `boolean`
+      - `buttons`: `array`
+        - Items: `#/components/schemas/WhatsappTemplateComponentButton`
+      - `cards`: `array`
+        - Items: `#/components/schemas/WhatsappTemplateComponentCard`
+      - `code_expiration_minutes`: `integer (int32)`
+      - `example`: `#/components/schemas/WhatsappTemplateComponentExample`
+      - `format`: `string`
+      - `limited_time_offer`: `#/components/schemas/WhatsappTemplateComponentLimitedTimeOffer`
+      - `text`: `string`
+      - `type`: `string` (required)
 
 ### `WhatsappTemplateComponentButton`
 
 - Reference: `#/components/schemas/WhatsappTemplateComponentButton`
 - Shape: `object`
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
   - Required properties: `type`
   - Properties:
     - `app_deep_link`: `#/components/schemas/WhatsappTemplateComponentButtonAppDeepLink`
@@ -649,20 +774,20 @@
       - Description:
         > **Use for button type `FLOW`.**
         > Either `navigate` or `data_exchange`. Defaults to `navigate`.
-      - Constraints: example="navigate"
+      - Constraints: enum=["navigate", "data_exchange"]; example="navigate"
     - `flow_id`: `string`
       - Description:
         > **Conditionally required for button type `FLOW`.**
-        > The unique ID of the Flow. Cannot be used if `flow_name` or `flow_json` parameters are provided. Only one of these parameters is allowed.
+        > The unique ID of the Flow. Cannot be used if `flow_name` is provided. Use either `flow_id` or `flow_name` when referencing an existing Flow.
       - Constraints: example="1"
     - `flow_json`: `string`
       - Description:
         > **Conditionally required for button type `FLOW`.**
-        > The Flow JSON encoded as string with escaping. The Flow JSON specifies the content of the Flow. Cannot be used if `flow_id` or `flow_name` parameters are provided. Only one of these parameters is allowed.
+        > The Flow JSON encoded as string with escaping. The Flow JSON specifies the content of the Flow. Used to pass Flow JSON content/parameters.
     - `flow_name`: `string`
       - Description:
         > **Conditionally required for button type `FLOW`.**
-        > The name of the Flow. Cannot be used if `flow_id` or `flow_json` parameters are provided. Only one of these parameters is allowed. The Flow ID is stored in the message template, not the name, so changing the Flow name will not affect existing message templates.
+        > The name of the Flow. Cannot be used if `flow_id` is provided. Use either `flow_id` or `flow_name` when referencing an existing Flow. The Flow ID is stored in the message template, not the name, so changing the Flow name will not affect existing message templates.
     - `navigate_screen`: `string`
       - Description:
         > **Required if `flow_action` is `navigate`.**
@@ -699,10 +824,13 @@
     - `text`: `string`
       - Description:
         > **Required for button type `PHONE_NUMBER` or `URL`.** Button text.
+        > **Required for button type `REQUEST_CONTACT_INFO`.** Set it to the fixed value `Share Contact Info`.
         > For `CODE_CODE` buttons, the text is a pre-set value and cannot be customized.
-        > For `OTP` buttons, if omitted, the text will default to a pre-set value localized to the template's language. For example, `Copy Code` for English (US). If your template is using a one-tap autofill button and you supply this value, the authentication template message will display a copy code button with this text if we are unable to validate your [handshake](https://developers.facebook.com/docs/whatsapp/business-management-api/authentication-templates/autofill-button-authentication-templates#handshake). Maximum 25 characters.
+        > For `OTP` buttons, if omitted, the text will default to a pre-set value localized to the template's language. For example, `Copy Code` for English (US). If supplied, the text must match the pre-set value for the template's language. If your template is using a one-tap autofill button and you supply this value, the authentication template message will display a copy code button with this text if we are unable to validate your [handshake](https://developers.facebook.com/docs/whatsapp/business-management-api/authentication-templates/autofill-button-authentication-templates#handshake). Maximum 25 characters.
       - Constraints: maxLength=25
     - `type`: `#/components/schemas/WhatsappTemplateComponentButtonType` (required)
+      - Description:
+        > The button type that determines the button's behavior when tapped. Supported types include `QUICK_REPLY` (sends predefined text), `URL` (opens a web link), `PHONE_NUMBER` (initiates a call), `COPY_CODE` (copies text to clipboard), `OTP` (one-time password authentication), `CATALOG` (displays product catalog), `MPM` (multi-product message), `FLOW` (WhatsApp Flow), `ORDER_DETAILS` (order review), `VOICE_CALL` (initiates WhatsApp call), and `REQUEST_CONTACT_INFO` (requests the user's contact information).
     - `url`: `string`
       - Description:
         > **Required for button type `URL`.** URL of website.
@@ -714,6 +842,28 @@
         > **Zero-tap buttons only.**
         > Set to `true` to indicate that you understand that your use of zero-tap authentication is subject to the WhatsApp Business Terms of Service, and that it's your responsibility to ensure your customers expect that the code will be automatically filled in on their behalf when they choose to receive the zero-tap code through WhatsApp.
         > If set to `false`, the template will not be created as you need to accept zero-tap terms before creating zero-tap enabled message templates.
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`
+    - Properties:
+      - `app_deep_link`: `#/components/schemas/WhatsappTemplateComponentButtonAppDeepLink`
+      - `autofill_text`: `string`
+      - `example`: `array`
+        - Items: `string`
+      - `flow_action`: `string`
+      - `flow_id`: `string`
+      - `flow_json`: `string`
+      - `flow_name`: `string`
+      - `navigate_screen`: `string`
+      - `otp_type`: `#/components/schemas/WhatsappTemplateComponentButtonOtpType`
+      - `package_name`: `string`
+      - `phone_number`: `string`
+      - `signature_hash`: `string`
+      - `supported_apps`: `array`
+        - Items: `#/components/schemas/WhatsappTemplateComponentButtonOtpSupportedApp`
+      - `text`: `string`
+      - `type`: `#/components/schemas/WhatsappTemplateComponentButtonType` (required)
+      - `url`: `string`
+      - `zero_tap_terms_accepted`: `boolean`
 
 ### `WhatsappTemplateComponentButtonAppDeepLink`
 
@@ -774,7 +924,8 @@
     > - `FLOW`: Use this type to specify the [Flow](https://developers.facebook.com/docs/whatsapp/flows) to be sent with the template message.
     > - `ORDER_DETAILS`: Provides a order details button with `Review and Pay` text.
     > - `VOICE_CALL`: Triggers a WhatsApp call, when clicked by a WhatsApp customer.
-  - Constraints: enum=["PHONE_NUMBER", "URL", "QUICK_REPLY", "COPY_CODE", "OTP", "CATALOG", "MPM", "FLOW", "ORDER_DETAILS", "VOICE_CALL"]
+    > - `REQUEST_CONTACT_INFO`: Requests that the WhatsApp user share their contact information. The button text is fixed as `Share Contact Info`.
+  - Constraints: enum=["PHONE_NUMBER", "URL", "QUICK_REPLY", "COPY_CODE", "OTP", "CATALOG", "MPM", "FLOW", "ORDER_DETAILS", "VOICE_CALL", "REQUEST_CONTACT_INFO"]
 
 ### `WhatsappTemplateComponentCard`
 
@@ -782,17 +933,24 @@
 - Shape: `object`
   - Description:
     > Carousel templates support up to 10 carousel cards. Cards must have a media header (image or video) and can optionally include body text and up to 2 quick reply buttons, phone number buttons, or URL buttons (button types can be mixed).
+  - Required properties: `components`
   - Properties:
-    - `components`: `array`
+    - `components`: `array` (required)
       - Description:
         > **Required.**
         > Card components.
+      - Constraints: minItems=1
       - Items: `#/components/schemas/WhatsappTemplateComponentCardComponent`
 
 ### `WhatsappTemplateComponentCardComponent`
 
 - Reference: `#/components/schemas/WhatsappTemplateComponentCardComponent`
 - Shape: `object`
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
     - `buttons`: `array`
       - Description:
@@ -811,7 +969,7 @@
         > **Required for type `BODY`.**
         > Card body text supports variables. Maximum 160 characters.
       - Constraints: maxLength=160
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
         > **Required.**
         > Card component type.
@@ -819,6 +977,15 @@
         > - `HEADER`: Cards must have a media header (image or video).
         > - `BUTTONS`: Buttons are interactive components that perform specific actions when tapped. Cards must have at least one button, up to 2 buttons.
       - Constraints: enum=["BODY", "HEADER", "BUTTONS"]
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`
+    - Properties:
+      - `buttons`: `array`
+        - Items: `#/components/schemas/WhatsappTemplateComponentButton`
+      - `example`: `#/components/schemas/WhatsappTemplateComponentExample`
+      - `format`: `string`
+      - `text`: `string`
+      - `type`: `string` (required)
 
 ### `WhatsappTemplateComponentExample`
 
@@ -853,7 +1020,9 @@
 - Reference: `#/components/schemas/WhatsappTemplateComponentLimitedTimeOffer`
 - Shape: `object`
   - Description:
-    > Use for `LIMITED_TIME_OFFER` components.
+    > **Required only for component type `LIMITED_TIME_OFFER`.**
+    > Omit this object for other component types. Its required fields apply only when you include this object.
+  - Required properties: `text`
   - Properties:
     - `has_expiration`: `boolean`
       - Description:
@@ -861,12 +1030,27 @@
         > Set to `true` to have the [offer expiration details](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates/limited-time-offer-templates#offer-expiration-details) appear in the delivered message.
         > If set to `true`, the copy code button component must be included in the `buttons` array, and must appear first in the array.
         > If set to `false`, offer expiration details will not appear in the delivered message and the copy code button component is optional. If including the copy code button, it must appear first in the `buttons` array.
-    - `text`: `string`
+    - `text`: `string` (required)
       - Description:
-        > **Required.**
+        > **Required when you include `limited_time_offer`.**
         > Offer details text.
         > Maximum 16 characters.
       - Constraints: maxLength=16; example="Expiring offer!"
+
+### `WhatsappTemplateComponentRequest`
+
+- Reference: `#/components/schemas/WhatsappTemplateComponentRequest`
+- Shape: inline schema
+  - Description:
+    > Select the component type to show its applicable fields. Only LIMITED_TIME_OFFER components include limited_time_offer.
+  - `oneOf` composition:
+    - `object`
+    - `object`
+    - `object`
+    - `object`
+    - `object`
+    - `object`
+    - `object`
 
 ### `WhatsappTemplateCreateRequest`
 
@@ -876,9 +1060,14 @@
     > See [WhatsApp Templates](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates).
   - Required properties: `wabaId`, `name`, `language`, `category`, `components`
   - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappTemplateBidSpec`
     - `category`: `#/components/schemas/WhatsappTemplateCategory` (required)
+      - Description:
+        > The template category that determines message pricing and use case. Must be one of `AUTHENTICATION` (one-time passcodes), `MARKETING` (promotions and offers), or `UTILITY` (transactional updates and notifications).
     - `components`: `array` (required)
-      - Items: `#/components/schemas/WhatsappTemplateComponent`
+      - Description:
+        > Array of template components defining the structure and content of the template message. Must include at least a BODY component. May also include HEADER, FOOTER, BUTTONS, and other component types. See WhatsappTemplateComponent for detailed structure.
+      - Items: `#/components/schemas/WhatsappTemplateComponentRequest`
     - `ctaUrlLinkTrackingOptedOut`: `boolean`
       - Description:
         > **Optional.**
@@ -916,8 +1105,9 @@
     > The request body to edit a WhatsApp template.
   - Required properties: `components`
   - Properties:
+    - `bidSpec`: `#/components/schemas/WhatsappTemplateBidSpecUpdate`
     - `components`: `array` (required)
-      - Items: `#/components/schemas/WhatsappTemplateComponent`
+      - Items: `#/components/schemas/WhatsappTemplateComponentRequest`
     - `ctaUrlLinkTrackingOptedOut`: `boolean`
       - Description:
         > **Optional.**

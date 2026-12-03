@@ -1,12 +1,12 @@
 ---
 name: ycloud-whatsapp-phone-numbers
-description: Execute, design, implement, or evaluate YCloud WhatsApp business phone-number inventory, registration, profile, display-name, Business Username, contact-book, Calling/capture settings, and commerce settings operations. Use for phone-number management; exclude WABA management, message sending, template lifecycle, WhatsApp Calling sessions.
+description: Execute, design, implement, or evaluate YCloud WhatsApp business phone-number inventory, registration, profile, display-name, Business Username, contact-book, blocked-user, Calling/capture settings, and commerce settings operations. Use for phone-number management; exclude WABA management, message sending, template lifecycle, WhatsApp Calling sessions.
 ---
 
 # YCloud WhatsApp Phone Numbers
 
 Manage WhatsApp business phone numbers or design, implement, and evaluate
-the fifteen operations in the generated reference.
+the nineteen operations in the generated reference.
 
 ## Execution boundary
 
@@ -53,6 +53,7 @@ For phone-number list work, also read
 | Update Business Username | `PATCH /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/businessUsername` | `whatsapp_phone_number-update-business-username` |
 | Delete active Business Username | `DELETE /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/businessUsername` | `whatsapp_phone_number-delete-business-username` |
 | Retrieve username suggestions | `GET /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/businessUsername/suggestions` | `whatsapp_phone_number-retrieve-business-username-suggestions` |
+| Check Meta contact-book entry | `GET /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/contactBook/{bsuid}` | `whatsapp_phone_number-get-contact-book-entry` |
 | Delete Meta contact-book entry | `DELETE /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/contactBook/{bsuid}` | `whatsapp_phone_number-delete-contact-book-entry` |
 | Update display name | `PATCH /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/displayName` | `whatsapp_phone_number-update-displayName` |
 | Retrieve profile | `GET /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/profile` | `whatsapp_phone_number-retrieve-profile` |
@@ -62,6 +63,9 @@ For phone-number list work, also read
 | Save Calling/capture settings | `POST /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/settings` | `whatsapp_phone_number-save-settings` |
 | Retrieve commerce settings | `GET /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/whatsappCommerceSettings` | `whatsapp_phone_number-retrieve-commerce-settings` |
 | Update commerce settings | `PATCH /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/whatsappCommerceSettings` | `whatsapp_phone_number-update-commerce-settings` |
+| Block users | `POST /whatsapp/{businessPhoneNumber}/blockUsers` | `whatsapp_user-block` |
+| Unblock users | `POST /whatsapp/{businessPhoneNumber}/unblockUsers` | `whatsapp_user-unblock` |
+| List blocked users | `GET /whatsapp/{businessPhoneNumber}/blockedUsers` | `whatsapp_user-list-blocked` |
 
 WABA discovery belongs to `ycloud-whatsapp-business-accounts`. Message
 submission/retrieval belongs to `ycloud-whatsapp-messages`; template lifecycle
@@ -107,7 +111,20 @@ tracking, WhatsApp Calling sessions, and contact CRUD are out of scope.
      Authentication handoff. HTTP 200 always has `success=true`;
      `deleted=false` is a successful no-match, not a 404. The operation does not
      delete YCloud Contact/message/BSUID records, bypass Meta's 30-day cache, or
-     prevent later recreation after another WhatsApp interaction.
+     prevent later recreation after another WhatsApp interaction. The GET check
+     uses the same ownership and binding checks and never returns the phone
+     number: no entry is HTTP 200 with `present=false`, while 404 means Meta's
+     upstream contact-book resource returned 404.
+   - **Blocked users:** these paths use `{businessPhoneNumber}` in E.164 form,
+     not `{wabaId}/{phoneNumber}`. Block and unblock change who can message the
+     number and are synchronized with Meta. Each request needs at least one
+     non-empty list (`users` as E.164 numbers, `userIds` as BSUIDs), at most
+     100 entries in total. A `200` is a mixed result: read
+     `block_users.added_users` or `removed_users` alongside
+     `block_users.failed_users`, and never treat it as atomic. The blocked list
+     comes from Meta, needs no YCloud Contact, carries no contact details or
+     block timestamps, and pages with `limit` (1 to 100) plus opaque
+     `pageAfter`/`pageBefore` cursors taken from `cursor.after`/`cursor.before`.
    - **Profile and display name:** preserve requiredness and every generated
      field constraint exactly. Do not make `newName` required merely because the
      display-name endpoint's purpose suggests it if the schema does not. For

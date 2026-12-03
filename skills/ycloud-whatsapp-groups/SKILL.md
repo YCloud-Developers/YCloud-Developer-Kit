@@ -1,6 +1,6 @@
 ---
 name: ycloud-whatsapp-groups
-description: Execute, design, implement, or evaluate all 12 YCloud WhatsApp Groups operations, including asynchronous lifecycle tracking, join requests, participants, settings, invite links, and the invite-link message handoff. Use for group management; exclude ordinary or Flow message sending, Flow lifecycle.
+description: Execute, design, implement, or evaluate all 14 YCloud WhatsApp Groups operations, including asynchronous lifecycle tracking, join requests, participants, settings, invite links, the invite-link message handoff, and direct group-message send/retrieve. Use for group management; exclude ordinary or Flow message sending, Flow lifecycle.
 ---
 
 # YCloud WhatsApp Groups
@@ -43,7 +43,7 @@ Keep claims in three authority layers:
 Do not promote an `operationId`, generated model name, `x-*` extension, example,
 platform recommendation, or project convention into provider behavior. If the
 generated references are absent, stale, internally inconsistent, or do not list
-all 12 operations below, stop and report the drift.
+all 14 operations below, stop and report the drift.
 
 ## Exact operation allowlist
 
@@ -67,11 +67,14 @@ For either list operation, also read
 | Reject join requests | `POST /whatsapp/{businessPhoneNumber}/groups/{groupId}/joinRequests/reject` | `whatsapp_group-reject-join-requests` |
 | Update settings | `PATCH /whatsapp/{businessPhoneNumber}/groups/{groupId}/settings` | `whatsapp_group-update-settings` |
 | Remove participants | `POST /whatsapp/groups/{groupId}/participants/remove` | `whatsapp_group-remove-participants` |
+| Send group message directly | `POST /whatsapp/groupMessages/sendDirectly` | `whatsapp_group_message-send-directly` |
+| Retrieve group message | `GET /whatsapp/groupMessages/{id}` | `whatsapp_group_message-retrieve` |
 
 The participant-removal path intentionally omits `{businessPhoneNumber}`. Do
-not normalize it to the shape of the other endpoints. Group conversation message
-composition or sending belongs to `ycloud-whatsapp-messages`; only the dedicated
-invite-link-message operation remains in this Skill. Flow lifecycle belongs to
+not normalize it to the shape of the other endpoints. One-to-one message
+composition or sending belongs to `ycloud-whatsapp-messages`; the dedicated
+invite-link-message operation and the two `/whatsapp/groupMessages` operations
+remain in this Skill. Flow lifecycle belongs to
 `ycloud-whatsapp-flows`.
 
 ## Contract-first workflow
@@ -97,14 +100,23 @@ invite-link-message operation remains in this Skill. Flow lifecycle belongs to
 4. For invite-link messages, require an approved template name, language code,
    ordered body parameters, and one `type=group_id` parameter whose `group_id`
    is the target group ID. The message goes to one user, not into the group.
-   Exactly one of `to` or `recipient` is required; if both exist, resolve and
+   At least one of `to` or `recipient` is required; if both exist, resolve and
    validate `to` first and ignore `recipient` completely. Never fall back to
    `recipient` when `to` is invalid. Hand accepted message state to Messages.
-5. Use placeholders and synthetic IDs/data in examples and tests. Use an
+5. For a direct group message, send `text`, `image`, `video`, `audio`,
+   `document`, `sticker`, or a supported marketing or utility `template` to 1 to
+   8 current group members (the business sender does not count). YCloud fixes a
+   recipient snapshot before sending, so later membership changes do not alter
+   it. A `200` response is synchronous acceptance only and carries an empty
+   `recipients` array; save the returned `id` and read final per-member status
+   and confirmed charges through `GET /whatsapp/groupMessages/{id}` or the
+   `whatsapp.group.message.updated` event. A `400` can mean unsupported content,
+   an invalid recipient list, or no available price for any member.
+6. Use placeholders and synthetic IDs/data in examples and tests. Use an
    SDK-specific method only when the project contains a confirmed SDK artifact
    and version; an `operationId` is not an SDK method. Keep `X-API-Key` injection
    server-side through the Authentication handoff without exposing a real key.
-6. Treat mutating timeouts or lost responses as ambiguous outcomes. Never
+7. Treat mutating timeouts or lost responses as ambiguous outcomes. Never
    blindly replay a create, delete, update, participant action, invite-link
    reset, join-request action, or message send. Any outbox, idempotency key,
    retry budget, or reconciliation job is project architecture unless the
@@ -165,7 +177,8 @@ join-request results into `CANNOT`.
 
 ### Handoff
 
-Send ordinary group messages and invite-link-message post-acceptance tracking to
+Keep direct group messages and their recipient snapshots in this Skill. Send
+one-to-one messages and invite-link-message post-acceptance tracking to
 `ycloud-whatsapp-messages` with the YCloud message ID kept separate from group,
 request, and project correlation IDs. Send Flow lifecycle to
 `ycloud-whatsapp-flows`, authentication storage to

@@ -4,7 +4,7 @@
 ## Provenance
 
 - Source: `ycloud-api-v2.yaml` (pinned release snapshot).
-- Source SHA-256: `8592bd4cc37186655a480dd86ce6bac6731543727327a2871d9103a0b8ed9e81`
+- Source SHA-256: `c72af0a668eb4ed239d7586b316a762c645fdfdf059876f490381ff567244474`
 - OpenAPI version: `3.0.0`
 - API info.version: `v2`
 - This derived reference does not replace the upstream API Owner's canonical source.

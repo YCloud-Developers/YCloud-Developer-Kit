@@ -4,7 +4,7 @@
 ## Provenance
 
 - Source: `ycloud-api-v2.yaml` (pinned release snapshot).
-- Source SHA-256: `8592bd4cc37186655a480dd86ce6bac6731543727327a2871d9103a0b8ed9e81`
+- Source SHA-256: `c72af0a668eb4ed239d7586b316a762c645fdfdf059876f490381ff567244474`
 - OpenAPI version: `3.0.0`
 - API info.version: `v2`
 - This derived reference does not replace the upstream API Owner's canonical source.
@@ -12,8 +12,8 @@
 
 ## Scope and handoff
 
-- These twelve operations cover group lifecycle, join requests, participants, invite links, and settings. Group creation or membership changes are not message delivery.
-- Operation coverage: `12`
+- These fourteen operations cover group lifecycle, join requests, participants, invite links, settings, and direct group-message send/retrieve. Group creation or membership changes are not message delivery; group-message acceptance is not final delivery.
+- Operation coverage: `14`
 
 ## Operations
 
@@ -28,7 +28,7 @@
     - Constraints: example="+16315551111"
   - `groupId` (path, required): `string`
     > WhatsApp group ID.
-    - Constraints: example="120363345678901234@g.us"
+    - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
 - Request body: required
   - `application/json`: `#/components/schemas/WhatsappGroupJoinRequestActionRequest`
     - `$ref`: `#/components/schemas/WhatsappGroupJoinRequestActionRequest`
@@ -75,7 +75,7 @@
     - Constraints: example="+16315551111"
   - `groupId` (path, required): `string`
     > WhatsApp group ID.
-    - Constraints: example="120363345678901234@g.us"
+    - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
 - Request body: none
 - Responses:
   - `200`: The group deletion request is successfully accepted.
@@ -126,7 +126,7 @@
     - Constraints: example="+16315551111"
   - `groupId` (path, required): `string`
     > WhatsApp group ID.
-    - Constraints: example="120363345678901234@g.us"
+    - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
   - `limit` (query, optional): `integer (int32)`
     > A limit on the number of results to be returned, between 1 and 1024. Defaults to 25.
     - Constraints: minimum=1; maximum=1024; default=25
@@ -156,7 +156,7 @@
     - Constraints: example="+16315551111"
   - `groupId` (path, required): `string`
     > WhatsApp group ID.
-    - Constraints: example="120363345678901234@g.us"
+    - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
 - Request body: required
   - `application/json`: `#/components/schemas/WhatsappGroupJoinRequestActionRequest`
     - `$ref`: `#/components/schemas/WhatsappGroupJoinRequestActionRequest`
@@ -178,7 +178,7 @@
 - Parameters:
   - `groupId` (path, required): `string`
     > WhatsApp group ID.
-    - Constraints: example="120363345678901234@g.us"
+    - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
 - Request body: required
   - `application/json`: `#/components/schemas/WhatsappGroupRemoveParticipantsRequest`
     - `$ref`: `#/components/schemas/WhatsappGroupRemoveParticipantsRequest`
@@ -201,7 +201,7 @@
     - Constraints: example="+16315551111"
   - `groupId` (path, required): `string`
     > WhatsApp group ID.
-    - Constraints: example="120363345678901234@g.us"
+    - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
 - Request body: none
 - Responses:
   - `200`: Successfully reset the group invite link.
@@ -225,7 +225,7 @@
     - Constraints: example="+16315551111"
   - `groupId` (path, required): `string`
     > WhatsApp group ID.
-    - Constraints: example="120363345678901234@g.us"
+    - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
 - Request body: none
 - Responses:
   - `200`: Successfully retrieved the group.
@@ -249,7 +249,7 @@
     - Constraints: example="+16315551111"
   - `groupId` (path, required): `string`
     > WhatsApp group ID.
-    - Constraints: example="120363345678901234@g.us"
+    - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
 - Request body: none
 - Responses:
   - `200`: Successfully retrieved the group invite link.
@@ -288,24 +288,80 @@
 
 - Summary: Update group settings
 - Description:
-  > Updates a WhatsApp group's settings, such as subject or description.
+  > Updates the group subject, description, or profile picture. An omitted, empty, or whitespace-only description leaves the current description in place. Provide at least one setting with a value.
   >
-  > The request is processed asynchronously. Use webhooks to receive the final settings update result.
+  > Use the `whatsapp.group.settings_update` webhook to check the result.
 - Parameters:
   - `businessPhoneNumber` (path, required): `string`
     > The WhatsApp business phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
     - Constraints: example="+16315551111"
   - `groupId` (path, required): `string`
     > WhatsApp group ID.
-    - Constraints: example="120363345678901234@g.us"
+    - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
 - Request body: required
   - `application/json`: `#/components/schemas/WhatsappGroupUpdateSettingsRequest`
     - `$ref`: `#/components/schemas/WhatsappGroupUpdateSettingsRequest`
+  - `multipart/form-data`: `object`
+    - Description:
+      > Provide at least one setting. You can update text settings and the profile picture in the same request.
+    - Properties:
+      - `description`: `string`
+        - Description:
+          > New group description. YCloud ignores empty and whitespace-only values.
+        - Constraints: maxLength=2048
+      - `profile_picture_file`: `string (binary)`
+        - Description:
+          > JPEG group profile picture.
+      - `subject`: `string`
+        - Description:
+          > New group subject.
+        - Constraints: maxLength=128
 - Responses:
   - `200`: The group settings update request is successfully accepted.
     - `application/json`: `#/components/schemas/WhatsappGroupAsyncResponse`
       - `$ref`: `#/components/schemas/WhatsappGroupAsyncResponse`
   - `400`: Bad request. Invalid request parameters.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
+### `POST /whatsapp/groupMessages/sendDirectly` — `whatsapp_group_message-send-directly`
+
+- Summary: Send a group message directly
+- Description:
+  > Sends a message to 1 to 8 current members of a WhatsApp group. The business sender does not count toward the limit.
+  >
+  > YCloud records a recipient snapshot before sending. Later membership changes do not affect that snapshot. The response confirms synchronous acceptance only. Save the returned `id` and use `GET /whatsapp/groupMessages/{id}` to check delivery and confirmed prices.
+  >
+  > You can send `text`, `image`, `video`, `audio`, `document`, `sticker`, or a supported `template`. Use a marketing or utility template. Meta validates the template components.
+- Parameters: none
+- Request body: required
+  - `application/json`: `#/components/schemas/WhatsappGroupMessageSendRequest`
+    - `$ref`: `#/components/schemas/WhatsappGroupMessageSendRequest`
+- Responses:
+  - `200`: YCloud accepted the message. The response includes its ID and an empty `recipients` array.
+    - `application/json`: `#/components/schemas/WhatsappGroupMessage`
+      - `$ref`: `#/components/schemas/WhatsappGroupMessage`
+  - `400`: Invalid request, unsupported content, invalid recipient list, or no available price for any member.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
+### `GET /whatsapp/groupMessages/{id}` — `whatsapp_group_message-retrieve`
+
+- Summary: Retrieve a group message
+- Description:
+  > Retrieves one outbound group message and all records in its fixed recipient snapshot.
+  >
+  > Pass the YCloud `id` from the send response. Use `status` for the overall send result and `recipients` for member statuses and confirmed charges. If sending fails before YCloud captures the recipient list, the response omits the recipient counts and returns an empty `recipients` array.
+- Parameters:
+  - `id` (path, required): `string`
+    > ID of the object.
+    - Constraints: example="627c8640675de8fc689ab9d9"
+- Request body: none
+- Responses:
+  - `200`: Successfully retrieved the group message.
+    - `application/json`: `#/components/schemas/WhatsappGroupMessage`
+      - `$ref`: `#/components/schemas/WhatsappGroupMessage`
+  - `404`: The requested resource does not exist.
     - `application/json`: `#/components/schemas/ErrorResponse`
       - `$ref`: `#/components/schemas/ErrorResponse`
 
@@ -353,7 +409,7 @@
 - Description:
   > WhatsApp group ID.
 - Schema: `string`
-  - Constraints: example="120363345678901234@g.us"
+  - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
 
 ### `groupLimit`
 
@@ -365,6 +421,17 @@
   > A limit on the number of results to be returned, between 1 and 1024. Defaults to 25.
 - Schema: `integer (int32)`
   - Constraints: minimum=1; maximum=1024; default=25
+
+### `id-in_path`
+
+- Reference: `#/components/parameters/id-in_path`
+- Parameter name: `id`
+- Location: `path`
+- Required: `true`
+- Description:
+  > ID of the object.
+- Schema: `string`
+  - Constraints: example="627c8640675de8fc689ab9d9"
 
 ### `Error`
 
@@ -384,6 +451,12 @@
       - Description:
         > A human-readable representation of the error. It is intended as an aid to developers and is not suitable for exposure to end users.
       - Constraints: example="The requested resource does not exist."
+    - `messengerApiError`: `#/components/schemas/MessengerApiError`
+      - Description:
+        > Numeric Meta diagnostics for a confirmed Messenger submission refusal. Omitted when unavailable.
+    - `metaBusinessAgentApiError`: `#/components/schemas/MetaBusinessAgentApiError`
+      - Description:
+        > Sanitized upstream details returned when a Meta Business Agent request fails.
     - `requestId`: `string`
       - Description:
         > Each API request has an associated request ID. It conveys the response header `YCloud-Request-ID` used for the convenience of the consumer.
@@ -409,6 +482,38 @@
   - Required properties: `error`
   - Properties:
     - `error`: `#/components/schemas/Error` (required)
+      - Description:
+        > Contains the error code and human-readable message for the API error.
+
+### `MessengerApiError`
+
+- Reference: `#/components/schemas/MessengerApiError`
+- Shape: `object`
+  - Description:
+    > Numeric provider diagnostics only. Does not contain raw Meta error text or access credentials.
+  - Required properties: `code`
+  - Properties:
+    - `code`: `string` (required)
+      - Description:
+        > Meta error code, encoded as a string.
+      - Constraints: example="100"
+    - `subcode`: `string`
+      - Description:
+        > Meta error subcode, encoded as a string. Omitted if Meta did not provide it.
+      - Constraints: example="2018276"
+
+### `MetaBusinessAgentApiError`
+
+- Reference: `#/components/schemas/MetaBusinessAgentApiError`
+- Shape: `object`
+  - Description:
+    > Sanitized details from a failed Meta Business Agent upstream request.
+  - Properties:
+    - `detail`: `string`
+    - `requestId`: `string`
+    - `status`: `integer (int32)`
+    - `title`: `string`
+    - `type`: `string`
 
 ### `WhatsappApiError`
 
@@ -422,7 +527,7 @@
       - Description:
         > An error code.
       - Constraints: example=200002
-    - `error_data`: `object`
+    - `error_data`: inline schema
       - Description:
         > Additional data about the error. A string or map.
         > - For template APIs, this field is a string describing the reason for the error.
@@ -516,7 +621,7 @@
     - `groupId`: `string`
       - Description:
         > WhatsApp group ID.
-      - Constraints: example="120363345678901234@g.us"
+      - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
     - `joinApprovalMode`: `#/components/schemas/WhatsappGroupJoinApprovalMode`
     - `participants`: `array`
       - Description:
@@ -600,7 +705,7 @@
 - Reference: `#/components/schemas/WhatsappGroupInviteLinkMessageRequest`
 - Shape: `object`
   - Description:
-    > Provide exactly one of `to` or `recipient`. If both are provided, `to` takes precedence and `recipient` is ignored.
+    > Provide at least one of `to` or `recipient`. If both are provided, `to` takes precedence and `recipient` is ignored.
   - Required properties: `templateName`, `languageCode`, `parameters`
   - Properties:
     - `languageCode`: `string` (required)
@@ -727,7 +832,7 @@
     - `groupId`: `string`
       - Description:
         > WhatsApp group ID.
-      - Constraints: example="120363345678901234@g.us"
+      - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
     - `subject`: `string`
       - Description:
         > The group subject.
@@ -743,6 +848,200 @@
     - `data`: `array`
       - Items: `#/components/schemas/WhatsappGroupListItem`
     - `paging`: `#/components/schemas/WhatsappGroupPaging`
+
+### `WhatsappGroupMessage`
+
+- Reference: `#/components/schemas/WhatsappGroupMessage`
+- Shape: `object`
+  - Description:
+    > One outbound group message. Group-level status is separate from member delivery results.
+  - Required properties: `id`, `from`, `groupId`, `type`, `status`, `createTime`, `direction`, `recipients`
+  - Properties:
+    - `audio`: `#/components/schemas/WhatsappMessageMedia`
+    - `createTime`: `string (date-time)` (required)
+    - `currency`: `string`
+      - Description:
+        > ISO 4217 currency for `totalPrice`.
+      - Constraints: example="USD"
+    - `delivered`: `integer`
+      - Description:
+        > Members currently in `delivered` or `read` status.
+    - `direction`: `string` (required)
+      - Constraints: enum=["outbound"]
+    - `document`: `#/components/schemas/WhatsappMessageMedia`
+    - `errorCode`: `string`
+      - Description:
+        > Group-level failure code.
+    - `errorMessage`: `string`
+      - Description:
+        > Group-level failure message.
+    - `externalId`: `string`
+      - Description:
+        > Customer-defined identifier from the send request.
+    - `failed`: `integer`
+      - Description:
+        > Members currently in `failed` or `expired` status.
+    - `from`: `string` (required)
+      - Description:
+        > Sender phone number in E.164 format.
+      - Constraints: example="+16315551111"
+    - `groupId`: `string` (required)
+      - Description:
+        > WhatsApp group ID.
+      - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
+    - `groupMemberCount`: `integer`
+      - Description:
+        > Number of group participants at send time, including the business sender. Omitted when the recipient list is unavailable.
+    - `groupMessageType`: `string`
+      - Description:
+        > Group-level business pricing category. Marketing uses `group_marketing` for both channels.
+      - Constraints: enum=["group_marketing", "group_utility", "group_service"]
+    - `groupName`: `string`
+      - Description:
+        > Group name captured for the message log.
+      - Constraints: example="New Purchase Inquiry"
+    - `id`: `string` (required)
+      - Description:
+        > YCloud group-message ID.
+      - Constraints: example="wam_group_01"
+    - `image`: `#/components/schemas/WhatsappMessageMedia`
+    - `read`: `integer`
+      - Description:
+        > Members currently in `read` status.
+    - `recipientCount`: `integer`
+      - Description:
+        > Number of recipient members in the send-time list, from 1 to 8. Omitted when the list is unavailable.
+    - `recipients`: `array` (required)
+      - Description:
+        > Complete send-time recipient list on retrieval. Empty in the send response or when YCloud could not capture the recipient list.
+      - Items: `#/components/schemas/WhatsappGroupMessageRecipient`
+    - `sendTime`: `string (date-time)`
+      - Description:
+        > Present after the group-level status reaches `sent`.
+    - `sent`: `integer`
+      - Description:
+        > Members currently in `sent` status.
+    - `status`: `#/components/schemas/WhatsappGroupMessageStatus` (required)
+    - `sticker`: `#/components/schemas/WhatsappMessageMedia`
+    - `template`: `#/components/schemas/WhatsappMessageTemplate`
+    - `text`: `#/components/schemas/WhatsappMessageText`
+    - `totalPrice`: `number (double)`
+      - Description:
+        > Sum of final member charges when every member charge is known and uses the same currency. Zero is a valid final total.
+    - `type`: `string` (required)
+      - Constraints: enum=["text", "image", "video", "audio", "document", "sticker", "template"]
+    - `updateTime`: `string (date-time)`
+    - `video`: `#/components/schemas/WhatsappMessageMedia`
+    - `wamid`: `string`
+      - Description:
+        > WhatsApp group-level message ID when Meta accepted the request.
+      - Constraints: example="wamid.HBg..."
+
+### `WhatsappGroupMessageRecipient`
+
+- Reference: `#/components/schemas/WhatsappGroupMessageRecipient`
+- Shape: `object`
+  - Description:
+    > Delivery and pricing result for one member in the fixed send-time snapshot.
+  - Required properties: `id`, `status`
+  - Properties:
+    - `bidPricingFlag`: `boolean`
+    - `currency`: `string`
+      - Description:
+        > ISO 4217 currency for the member charge.
+    - `customerProfile`: `#/components/schemas/WhatsappProfile`
+    - `deliverTime`: `string (date-time)`
+    - `errorCode`: `string`
+    - `errorMessage`: `string`
+    - `id`: `string` (required)
+      - Description:
+        > YCloud member-message ID.
+    - `parentRecipientUserId`: `string`
+      - Description:
+        > Recipient's parent business-scoped user ID.
+    - `pricingCategory`: `string`
+      - Description:
+        > YCloud member pricing category. Only MM Lite marketing uses the `_lite` category.
+      - Constraints: enum=["group_marketing", "group_marketing_lite", "group_utility", "group_service"]
+    - `pricingModel`: `#/components/schemas/WhatsappPricingModel`
+    - `pricingType`: `#/components/schemas/WhatsappPricingType`
+    - `readTime`: `string (date-time)`
+    - `recipientUserId`: `string`
+      - Description:
+        > Recipient's WhatsApp Business-scoped user ID.
+    - `regionCode`: `string`
+      - Description:
+        > ISO 3166-1 alpha-2 recipient region code.
+    - `sendTime`: `string (date-time)`
+    - `status`: `string` (required)
+      - Constraints: enum=["accepted", "sent", "delivered", "read", "failed", "expired"]
+    - `statusTime`: `string (date-time)`
+      - Description:
+        > Time the current member status occurred, when available.
+    - `tier`: `string`
+    - `to`: `string`
+      - Description:
+        > Recipient phone number when available.
+    - `totalPrice`: `number (double)`
+      - Description:
+        > Confirmed charge for this member. Omitted until confirmed. Zero is a valid confirmed charge.
+
+### `WhatsappGroupMessageSendRequest`
+
+- Reference: `#/components/schemas/WhatsappGroupMessageSendRequest`
+- Shape: `object`
+  - Description:
+    > Provide the group ID from the WhatsApp Groups API. Omit `to` and `recipient`.
+    >
+    > Marketing templates can use Marketing Messages Lite (MM Lite) when the WhatsApp Business Account is eligible and at least one recipient has an MM Lite price. Member records use `group_marketing_lite` on this channel.
+    >
+    > For Cloud API and MM Lite, YCloud estimates a missing member price using the highest available price in the group on the selected channel. If no recipient has a price, YCloud rejects the request.
+  - Required properties: `from`, `groupId`, `type`
+  - Properties:
+    - `audio`: `#/components/schemas/WhatsappMessageMedia`
+      - Description:
+        > Required for `audio`.
+    - `document`: `#/components/schemas/WhatsappMessageMedia`
+      - Description:
+        > Required for `document`.
+    - `externalId`: `string`
+      - Description:
+        > Optional customer-defined identifier used for reconciliation.
+    - `from`: `string` (required)
+      - Description:
+        > Sender phone number in E.164 format.
+      - Constraints: example="+16315551111"
+    - `groupId`: `string` (required)
+      - Description:
+        > WhatsApp group ID returned by the Groups API.
+      - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
+    - `image`: `#/components/schemas/WhatsappMessageMedia`
+      - Description:
+        > Required for `image`.
+    - `sticker`: `#/components/schemas/WhatsappMessageMedia`
+      - Description:
+        > Required for `sticker`.
+    - `template`: `#/components/schemas/WhatsappMessageTemplate`
+      - Description:
+        > Required for `template`. Use a marketing or utility template. Meta validates its components.
+    - `text`: `#/components/schemas/WhatsappMessageText`
+      - Description:
+        > Required for `text`.
+    - `type`: `string` (required)
+      - Description:
+        > Supported group-message content type.
+      - Constraints: enum=["text", "image", "video", "audio", "document", "sticker", "template"]
+    - `video`: `#/components/schemas/WhatsappMessageMedia`
+      - Description:
+        > Required for `video`.
+
+### `WhatsappGroupMessageStatus`
+
+- Reference: `#/components/schemas/WhatsappGroupMessageStatus`
+- Shape: `string`
+  - Description:
+    > Overall send status. `accepted` means YCloud accepted the request. Meta reports `sent`, `failed`, or `expired` for the group. Check `recipients` for member delivery statuses.
+  - Constraints: enum=["accepted", "sent", "failed", "expired"]
 
 ### `WhatsappGroupPaging`
 
@@ -789,16 +1088,28 @@
 - Reference: `#/components/schemas/WhatsappGroupRemoveParticipant`
 - Shape: `object`
   - Description:
-    > Participant identifier for a group removal request. Provide exactly one of `user` or `fromUserId`.
+    > Participant identifier for a group removal request. Provide exactly one of `user`, `fromUserId`, or its compatibility alias `userId`.
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
   - Properties:
     - `fromUserId`: `string`
       - Description:
-        > Business-scoped user ID to remove. Also accepts `userId` as an alias.
+        > Business-scoped user ID to remove.
       - Constraints: pattern="^[A-Z]{2}\\.[A-Za-z0-9]{1,128}$"; example="US.1234"
     - `user`: `string`
       - Description:
         > WhatsApp user ID to remove.
       - Constraints: example="16315551111"
+    - `userId`: `string`
+      - Description:
+        > Compatibility alias of `fromUserId` for the business-scoped user ID to remove.
+      - Constraints: pattern="^[A-Z]{2}\\.[A-Za-z0-9]{1,128}$"; example="US.1234"
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Properties:
+      - `fromUserId`: `string`
+      - `user`: `string`
+      - `userId`: `string`
 
 ### `WhatsappGroupRemoveParticipantsRequest`
 
@@ -811,17 +1122,18 @@
         > Participants to remove. Up to 8 participants are supported in one request.
       - Constraints: maxItems=8
       - Items: `#/components/schemas/WhatsappGroupRemoveParticipant`
+  - Constraints: example={"participants": [{"user": "16315551111"}]}
 
 ### `WhatsappGroupUpdateSettingsRequest`
 
 - Reference: `#/components/schemas/WhatsappGroupUpdateSettingsRequest`
 - Shape: `object`
   - Description:
-    > Contains the group settings to update. At least one of `subject` or `description` is required.
+    > Provide a non-empty group subject, description, or both.
   - Properties:
     - `description`: `string`
       - Description:
-        > The group description.
+        > New group description. YCloud ignores empty and whitespace-only values.
       - Constraints: maxLength=2048; example="Group for purchase inquiries."
     - `subject`: `string`
       - Description:
@@ -837,12 +1149,20 @@
   - Required properties: `id`, `wabaId`, `from`
   - Properties:
     - `audio`: `#/components/schemas/WhatsappMessageMedia`
+    - `bidPricingFlag`: `boolean`
+      - Description:
+        > True when the message is identified as a Marketing Lite bidding message. Its pricingCategory is marketing_lite_bidding.
+      - Constraints: readOnly=true; example=true
     - `bizType`: `string`
       - Description:
         > This can be either empty or one of `whatsapp`, or `verify`. Defaults to `whatsapp`.
         > - `whatsapp`: Indicates that the message is sent via the **WhatsApp** product.
         > - `verify`: Indicates that the message is sent via the **Verify** product.
       - Constraints: example="whatsapp"
+    - `category`: `string`
+      - Description:
+        > The Direct Send category, such as `utility` or `authentication`, when applicable.
+      - Constraints: example="utility"
     - `contacts`: `array`
       - Items: `#/components/schemas/WhatsappMessageContact`
     - `context`: `#/components/schemas/WhatsappMessageContext`
@@ -887,6 +1207,10 @@
     - `image`: `#/components/schemas/WhatsappMessageMedia`
     - `interactive`: `#/components/schemas/WhatsappMessageInteractive`
     - `location`: `#/components/schemas/WhatsappMessageLocation`
+    - `metaMessageStatus`: `string`
+      - Description:
+        > The message submission status returned by Meta. A successful synchronous send response (`POST /whatsapp/messages/sendDirectly`) may include Meta's actual value, such as `accepted` or `held_for_quality_assessment`. An asynchronous send can include `held_for_quality_assessment` only in its `whatsapp.message.updated` webhook while the message `status` remains `accepted`. The asynchronous API response, message queries, and later status events omit this field.
+      - Constraints: example="held_for_quality_assessment"
     - `parentRecipientUserId`: `string`
       - Description:
         > The recipient's parent WhatsApp Business-scoped user ID.
@@ -947,7 +1271,13 @@
       - Description:
         > Total price of this message.
         > **Note: It's only an estimated price when the `status` is `accepted` or `sent`. It becomes the final price after the message is delivered, i.e., the `status` is `delivered` or `read`.**
+        >
+        > For Max Price messages, the send-time amount is an estimate. Use the delivered/read whatsapp.message.updated event for the final charge; maxBid is not the final charged amount.
       - Constraints: example=0.05
+    - `ttlSeconds`: `integer`
+      - Description:
+        > The configured Direct Send message lifetime in seconds, when applicable.
+      - Constraints: example=600
     - `type`: `#/components/schemas/WhatsappMessageType`
     - `updateTime`: `string (date-time)`
       - Description:
@@ -986,6 +1316,10 @@
       - Items: `#/components/schemas/WhatsappMessageContactEmail`
     - `name`: `#/components/schemas/WhatsappMessageContactName` (required)
     - `org`: `#/components/schemas/WhatsappMessageContactOrg`
+    - `origin`: `string`
+      - Description:
+        > Set to `contact_request` when the user shared the contact in response to a request-contact-info message.
+      - Constraints: readOnly=true; example="contact_request"
     - `phones`: `array`
       - Description:
         > Contact phone number(s) formatted as a phone object.
@@ -994,6 +1328,10 @@
       - Description:
         > Contact URL(s) formatted as a urls object.
       - Items: `#/components/schemas/WhatsappMessageContactUrl`
+    - `vcard`: `string`
+      - Description:
+        > Optional vCard supplied with the shared contact payload.
+      - Constraints: readOnly=true
 
 ### `WhatsappMessageContactAddress`
 
@@ -1129,16 +1467,33 @@
 - Shape: `object`
   - Description:
     > Use for `interactive` messages.
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+  - Required properties: `type`, `action`
   - Properties:
-    - `action`: `#/components/schemas/WhatsappMessageInteractiveAction`
+    - `action`: `#/components/schemas/WhatsappMessageInteractiveAction` (required)
     - `body`: `#/components/schemas/WhatsappMessageInteractiveBody`
     - `footer`: `#/components/schemas/WhatsappMessageInteractiveFooter`
     - `header`: `#/components/schemas/WhatsappMessageInteractiveHeader`
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
         > **Required.**
         > The type of interactive message you want to send.
-        > - `button`: Use for Reply Buttons.
+        > - `button`: Use for Reply Buttons or explicit authentication Direct Send OTP.
         > - `list`: Use for List Messages.
         > - `cta_url`: Use for Call-To-Action (CTA) URL Button Messages.
         > - `product`: Use for Single Product Messages.
@@ -1148,9 +1503,18 @@
         > - `order_details`: Use for Order Details Messages.
         > - `order_status`: Use for Order Status Messages.
         > - `voice_call`: Use for Voice Call Messages.
+        > - `request_contact_info`: Ask the WhatsApp user to share their contact information.
         > - `flow`: Use for Flow Messages.
         > - `carousel`: Use for media carousel message.
-      - Constraints: enum=["button", "list", "cta_url", "product", "product_list", "catalog_message", "location_request_message", "order_details", "order_status", "voice_call", "flow", "carousel"]
+      - Constraints: enum=["button", "list", "cta_url", "product", "product_list", "catalog_message", "location_request_message", "order_details", "order_status", "voice_call", "request_contact_info", "flow", "carousel"]
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`, `action`
+    - Properties:
+      - `action`: `#/components/schemas/WhatsappMessageInteractiveAction` (required)
+      - `body`: `#/components/schemas/WhatsappMessageInteractiveBody`
+      - `footer`: `#/components/schemas/WhatsappMessageInteractiveFooter`
+      - `header`: `#/components/schemas/WhatsappMessageInteractiveHeader`
+      - `type`: `string` (required)
 
 ### `WhatsappMessageInteractiveAction`
 
@@ -1166,14 +1530,14 @@
       - Constraints: maxLength=20
     - `buttons`: `array`
       - Description:
-        > Required for Reply Buttons. You can have up to 3 buttons.
-      - Constraints: maxItems=3
+        > Required for Reply Buttons (up to 3) and explicit authentication Direct Send OTP (exactly one `otp` button).
+      - Constraints: minItems=1; maxItems=3
       - Items: `#/components/schemas/WhatsappMessageInteractiveActionButton`
     - `cards`: `array`
       - Description:
         > Required for Carousel Messages.
         > Array of card objects. Minimum of 2, maximum of 10.
-      - Constraints: maxItems=10
+      - Constraints: minItems=2; maxItems=10
       - Items: `#/components/schemas/WhatsappMessageInteractiveActionCard`
     - `catalog_id`: `string`
       - Description:
@@ -1184,16 +1548,18 @@
         > Action name.
         > Required for Call-To-Action (CTA) buttons.
         > - `cta_url`: Use for Call-To-Action (CTA) URL buttons.
+        > - `catalog_message`: Use for Catalog Messages.
         > - `send_location`: Use for Location Request buttons.
         > - `flow`: Use for Flow buttons.
         > - `review_and_pay`: Use for Order Details buttons.
         > - `review_order`: Use for Order Status buttons.
         > - `voice_call`: Use for Voice Call buttons.
-      - Constraints: enum=["cta_url", "send_location", "flow", "review_and_pay", "review_order", "voice_call"]
+        > - `request_contact_info`: Use for Request Contact Information buttons.
+      - Constraints: enum=["cta_url", "catalog_message", "send_location", "flow", "review_and_pay", "review_order", "voice_call", "request_contact_info"]
     - `parameters`: `#/components/schemas/WhatsappMessageInteractiveActionParameters`
     - `product_retailer_id`: `string`
       - Description:
-        > Required for Single Product Messages and Multi-Product Messages.
+        > Required for Single Product Messages.
         > Unique identifier of the product in a catalog.
     - `sections`: `array`
       - Description:
@@ -1207,13 +1573,69 @@
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionButton`
 - Shape: `object`
   - Description:
-    > A button object in `interactive` messages.
+    > A button object in `interactive` messages. Authentication Direct Send OTP requires exactly one `otp` button and the same code independently in `interactive.body.text`.
+  - `oneOf` composition:
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
+    - `otp`: `#/components/schemas/WhatsappMessageInteractiveActionButtonOtp`
     - `reply`: `object`
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
-        > Only supported type is `reply` (for Reply Button).
-      - Constraints: enum=["reply"]
+        > `reply` for Reply Buttons, or `otp` for authentication Direct Send OTP.
+      - Constraints: enum=["reply", "otp"]
+
+### `WhatsappMessageInteractiveActionButtonOtp`
+
+- Reference: `#/components/schemas/WhatsappMessageInteractiveActionButtonOtp`
+- Shape: `object`
+  - Description:
+    > Explicit Direct Send OTP. Use with `category=authentication`, `type=interactive`, `interactive.type=button`, exactly one `otp` button, and phone-number `to`. Copy-code forbids `autofill_text`, `supported_apps`, and `zero_tap_terms_accepted`. One-tap requires `supported_apps` and forbids terms. Zero-tap requires apps and `zero_tap_terms_accepted=true`. An unsupported device may show a copy-code fallback. This is separate from authentication templates.
+  - Required properties: `code`, `otp_type`
+  - Properties:
+    - `autofill_text`: `string`
+      - Description:
+        > Optional one-tap or zero-tap text; forbidden for copy-code.
+      - Constraints: maxLength=25
+    - `code`: `string` (required)
+      - Description:
+        > 4-10 ASCII letters or digits; include the same code separately in `interactive.body.text`.
+      - Constraints: minLength=4; maxLength=10; pattern="^[A-Za-z0-9]{4,10}$"
+    - `code_expiration_minutes`: `integer`
+      - Description:
+        > Optional OTP code validity in minutes, independent of message `ttlSeconds`. Meta defaults to 10 minutes.
+      - Constraints: minimum=1; maximum=90
+    - `otp_type`: `string` (required)
+      - Constraints: enum=["copy_code", "one_tap", "zero_tap"]
+    - `supported_apps`: `array`
+      - Description:
+        > Required for one-tap and zero-tap; 1-5 unique Android app package names and signing key hashes.
+      - Constraints: minItems=1; maxItems=5
+      - Items: `#/components/schemas/WhatsappMessageInteractiveActionButtonOtpSupportedApp`
+    - `text`: `string`
+      - Description:
+        > Optional copy-code text, without variables, newlines, URLs, formatting, or emoji.
+      - Constraints: maxLength=25
+    - `zero_tap_terms_accepted`: `boolean`
+      - Description:
+        > Required as `true` for zero-tap; omit for copy-code and one-tap.
+      - Constraints: enum=[true]
+
+### `WhatsappMessageInteractiveActionButtonOtpSupportedApp`
+
+- Reference: `#/components/schemas/WhatsappMessageInteractiveActionButtonOtpSupportedApp`
+- Shape: `object`
+  - Required properties: `package_name`, `signature_hash`
+  - Properties:
+    - `package_name`: `string` (required)
+      - Description:
+        > Unique Android application package name.
+      - Constraints: maxLength=224; pattern="^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"
+    - `signature_hash`: `string` (required)
+      - Description:
+        > App signing key hash, 11 characters.
+      - Constraints: minLength=11; maxLength=11; pattern="^[A-Za-z0-9+/=]{11}$"
 
 ### `WhatsappMessageInteractiveActionCard`
 
@@ -1221,16 +1643,19 @@
 - Shape: `object`
   - Description:
     > A card object in `interactive` messages. All cards must have the same structure.
+  - Required properties: `card_index`, `type`, `header`, `action`
   - Properties:
-    - `action`: `#/components/schemas/WhatsappMessageInteractiveActionCardAction`
+    - `action`: `#/components/schemas/WhatsappMessageInteractiveActionCardAction` (required)
     - `body`: `#/components/schemas/WhatsappMessageInteractiveActionCardBody`
-    - `card_index`: `number`
+    - `card_index`: `integer` (required)
       - Description:
         > Card index. Unique index for each card (0-9).
-    - `header`: `#/components/schemas/WhatsappMessageInteractiveActionCardHeader`
-    - `type`: `string`
+      - Constraints: minimum=0; maximum=9
+    - `header`: `#/components/schemas/WhatsappMessageInteractiveActionCardHeader` (required)
+    - `type`: `string` (required)
       - Description:
-        > Must be "cta_url".
+        > The card type. Must be `cta_url` for carousel cards with call-to-action URL buttons.
+      - Constraints: enum=["cta_url"]
 
 ### `WhatsappMessageInteractiveActionCardAction`
 
@@ -1239,25 +1664,38 @@
   - Description:
     > A button object in `interactive` messages.
     > Cards must include either one URL button, or one or more quick-reply buttons. Button types and numbers must match across all cards (for example, if you define a card with 2 quick-reply buttons, all cards must define exactly 2 quick-reply buttons).
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
   - Properties:
     - `buttons`: `array`
       - Description:
         > Required when card action is quick reply button.
+      - Constraints: minItems=1
       - Items: `#/components/schemas/WhatsappMessageInteractiveActionCardActionButton`
     - `name`: `string`
       - Description:
         > Required when card action is url button. Must be "cta_url".
+      - Constraints: enum=["cta_url"]
     - `parameters`: `#/components/schemas/WhatsappMessageInteractiveActionCardActionParameters`
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Properties:
+      - `buttons`: `array`
+        - Items: `#/components/schemas/WhatsappMessageInteractiveActionCardActionButton`
+      - `name`: `string`
+      - `parameters`: `#/components/schemas/WhatsappMessageInteractiveActionCardActionParameters`
 
 ### `WhatsappMessageInteractiveActionCardActionButton`
 
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionCardActionButton`
 - Shape: `object`
+  - Required properties: `type`, `quick_reply`
   - Properties:
-    - `quick_reply`: `object`
-    - `type`: `string`
+    - `quick_reply`: `object` (required)
+    - `type`: `string` (required)
       - Description:
-        > Must be "quick_reply".
+        > The button type. Must be `quick_reply` for carousel card quick reply buttons.
+      - Constraints: enum=["quick_reply"]
 
 ### `WhatsappMessageInteractiveActionCardActionParameters`
 
@@ -1265,13 +1703,14 @@
 - Shape: `object`
   - Description:
     > Required when card action is url button. Only support `display_text` and `url`. Button display text Max 20 chars.
+  - Required properties: `display_text`, `url`
   - Properties:
-    - `display_text`: `string`
+    - `display_text`: `string` (required)
       - Description:
         > Text of the CTA URL button.
         > Maximum length: 20 bytes.
       - Constraints: maxLength=20; example="See Docs"
-    - `url`: `string`
+    - `url`: `string` (required)
       - Description:
         > URL of the CTA URL button.
       - Constraints: example="https://developers.facebook.com/docs/whatsapp"
@@ -1282,8 +1721,9 @@
 - Shape: `object`
   - Description:
     > Optional for card.
+  - Required properties: `text`
   - Properties:
-    - `text`: `string`
+    - `text`: `string` (required)
       - Description:
         > Max 160 chars, and up to 2 line breaks.
       - Constraints: maxLength=160
@@ -1292,16 +1732,23 @@
 
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionCardHeader`
 - Shape: `object`
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
-    - `image`: `#/components/schemas/WhatsappMessageMedia`
-    - `type`: `string`
+    - `image`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+    - `type`: `string` (required)
       - Description:
-        > **Required.**
-        > The header type you would like to use.
-        > - `video`: Used for Reply Buttons.
-        > - `image`: Used for Reply Buttons.
+        > The media type for the carousel card header. Must be either `image` or `video`.
       - Constraints: enum=["image", "video"]
-    - `video`: `#/components/schemas/WhatsappMessageMedia`
+    - `video`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`
+    - Properties:
+      - `image`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+      - `type`: `string` (required)
+      - `video`: `#/components/schemas/WhatsappMessageInteractiveMedia`
 
 ### `WhatsappMessageInteractiveActionParameters`
 
@@ -1313,7 +1760,7 @@
   - Properties:
     - `beneficiaries`: `array`
       - Description:
-        > Required for `review_and_pay` buttons.
+        > Required for `physical-goods` orders sent with `review_and_pay` buttons.
         > An array of beneficiaries for this order.
         > A beneficiary is an intended recipient for shipping the physical goods in the order.
         > Beneficiary information isn't shown to users but is needed for legal and compliance reasons.
@@ -1323,6 +1770,7 @@
         > Required for `review_and_pay` buttons.
         > The currency for this order.
         > Currently the only supported value is `INR`.
+      - Constraints: enum=["INR"]
     - `display_text`: `string`
       - Description:
         > Text of the CTA URL button.
@@ -1332,10 +1780,10 @@
       - Description:
         > Use for `flow` buttons.
         > Either `navigate` or `data_exchange`. Defaults to `navigate`.
-      - Constraints: example="navigate"
+      - Constraints: enum=["navigate", "data_exchange"]; example="navigate"
     - `flow_action_payload`: `object`
       - Description:
-        > Required if `flow_action` is `navigate`. Should be omitted otherwise.
+        > Optional when `flow_action` is `navigate`. Use it to select an entry screen and provide initial screen data. If omitted, WhatsApp opens the Flow at its default entry screen. Omit this field for other actions.
     - `flow_cta`: `string`
       - Description:
         > Required for `flow` buttons.
@@ -1348,6 +1796,7 @@
       - Description:
         > Use for `flow` buttons.
         > Value must be "3".
+      - Constraints: enum=["3"]
     - `flow_name`: `string`
       - Description:
         > Conditionally required for `flow` buttons.
@@ -1386,6 +1835,7 @@
       - Description:
         > Required for `review_and_pay` buttons.
         > The type of goods being paid for in this order. Current supported options are `digital-goods` and `physical-goods`.
+      - Constraints: enum=["digital-goods", "physical-goods"]
     - `url`: `string`
       - Description:
         > URL of the CTA URL button.
@@ -1408,7 +1858,7 @@
       - Description:
         > Contains a list of rows. You can have a total of 10 rows across your sections.
         > Each row must have a title (Maximum length: 24 characters) and an ID (Maximum length: 200 characters). You can add a description (Maximum length: 72 characters), but it is optional.
-      - Constraints: maxItems=10
+      - Constraints: minItems=1; maxItems=10
       - Items: `#/components/schemas/WhatsappMessageInteractiveActionSectionRow`
     - `title`: `string`
       - Description:
@@ -1420,8 +1870,9 @@
 
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionSectionProductItem`
 - Shape: `object`
+  - Required properties: `product_retailer_id`
   - Properties:
-    - `product_retailer_id`: `string`
+    - `product_retailer_id`: `string` (required)
       - Description:
         > Required for Multi-Product Messages.
         > Unique identifier of the product in a catalog.
@@ -1430,16 +1881,17 @@
 
 - Reference: `#/components/schemas/WhatsappMessageInteractiveActionSectionRow`
 - Shape: `object`
+  - Required properties: `id`, `title`
   - Properties:
     - `description`: `string`
       - Description:
         > Row description content. Maximum length: 72 characters.
       - Constraints: maxLength=72
-    - `id`: `string`
+    - `id`: `string` (required)
       - Description:
         > Unique row ID. Maximum length: 200 characters.
       - Constraints: maxLength=200
-    - `title`: `string`
+    - `title`: `string` (required)
       - Description:
         > Row title content. Maximum length: 24 characters.
       - Constraints: maxLength=24
@@ -1450,8 +1902,9 @@
 - Shape: `object`
   - Description:
     > Optional for type `product`. Required for other message types.
+  - Required properties: `text`
   - Properties:
-    - `text`: `string`
+    - `text`: `string` (required)
       - Description:
         > The body content of the message. Emojis and markdown are supported. Maximum length: 1024 characters.
       - Constraints: maxLength=1024
@@ -1462,8 +1915,9 @@
 - Shape: `object`
   - Description:
     > Optional. An object with the footer of the message.
+  - Required properties: `text`
   - Properties:
-    - `text`: `string`
+    - `text`: `string` (required)
       - Description:
         > The footer content. Emojis and markdown are supported. Links are supported. Maximum length: 60 characters.
       - Constraints: maxLength=60
@@ -1474,23 +1928,54 @@
 - Shape: `object`
   - Description:
     > Required for type `product_list`. Optional for other types.
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
-    - `document`: `#/components/schemas/WhatsappMessageMedia`
-    - `image`: `#/components/schemas/WhatsappMessageMedia`
+    - `document`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+    - `image`: `#/components/schemas/WhatsappMessageInteractiveMedia`
     - `text`: `string`
       - Description:
         > Text for the header. Formatting allows emojis, but not markdown.
       - Constraints: maxLength=60
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
-        > **Required.**
-        > The header type you would like to use.
-        > - `text`: Used for List Messages, Reply Buttons, and Multi-Product Messages.
-        > - `video`: Used for Reply Buttons.
-        > - `image`: Used for Reply Buttons.
-        > - `document`: Used for Reply Buttons.
+        > The media type for the interactive message header. Determines which media field should be populated (text, image, video, or document).
       - Constraints: enum=["text", "image", "video", "document"]
-    - `video`: `#/components/schemas/WhatsappMessageMedia`
+    - `video`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`
+    - Properties:
+      - `document`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+      - `image`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+      - `text`: `string`
+      - `type`: `string` (required)
+      - `video`: `#/components/schemas/WhatsappMessageInteractiveMedia`
+
+### `WhatsappMessageInteractiveMedia`
+
+- Reference: `#/components/schemas/WhatsappMessageInteractiveMedia`
+- Shape: `object`
+  - Description:
+    > Media used in an interactive message header. Requests must reference an HTTPS URL. Responses may include the uploaded WhatsApp media ID for compatibility.
+  - Properties:
+    - `caption`: `string`
+      - Description:
+        > Optional media caption.
+    - `filename`: `string`
+      - Description:
+        > Optional filename for document media.
+    - `id`: `string`
+      - Description:
+        > Uploaded WhatsApp media ID returned in message responses. This response-only field cannot be used to send an interactive message header.
+      - Constraints: readOnly=true
+    - `link`: `string (uri)`
+      - Description:
+        > Publicly accessible HTTPS URL of the media resource.
+      - Constraints: pattern="^https://"
 
 ### `WhatsappMessageLocation`
 
@@ -1524,6 +2009,9 @@
     > **Note**: Either `id` or `link` must be provided, but not both. These parameters are mutually exclusive.
     >
     > Reference: [WhatsApp Cloud API Media Object](https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages#media-object)
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
   - Properties:
     - `caption`: `string`
       - Description:
@@ -1537,7 +2025,7 @@
         >
         > Provide the media object ID obtained from WhatsApp media upload API (https://docs.ycloud.com/reference/whatsapp_media-upload#/).
         >
-        > Note: Either `id` or `link` must be provided. If both are provided, `id` takes precedence.
+        > Note: Either `id` or `link` must be provided. Do not provide both.
     - `link`: `string`
       - Description:
         > **Use this when sending media directly from your server.**
@@ -1546,7 +2034,17 @@
         >
         > Note: WhatsApp Cloud API caches media resources for 10 minutes. To ensure latest content, add random query strings to the URL.
         >
-        > Note: Either `id` or `link` must be provided. If both are provided, `id` takes precedence and `link` will be ignored.
+        > Note: Either `id` or `link` must be provided. Do not provide both.
+    - `voice`: `boolean`
+      - Description:
+        > Whether to send an `audio` message as a WhatsApp voice message. Set to `true` for a voice message. Set to `false`, or omit this field, to send the audio as a regular attachment. This field applies only when the enclosing message `type` is `audio`.
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Properties:
+      - `caption`: `string`
+      - `filename`: `string`
+      - `id`: `string`
+      - `link`: `string`
+      - `voice`: `boolean`
 
 ### `WhatsappMessageOrderAmount`
 
@@ -1863,6 +2361,10 @@
       - Description:
         > **Required** when you send a `reaction` message. Set it to `""` if you want to remove the emoji.
         > **Optional** when you received a message from a user. This field is included when a user reacts to messages with an emoji. Otherwise, it indicates a user removed the emoji.
+    - `externalId`: `string`
+      - Description:
+        > The externalId of the original message, returned only in inbound Reaction webhooks. Omitted if unavailable or inaccessible to the receiving endpoint. Not used when sending messages.
+      - Constraints: readOnly=true; example="order-notice-123"
     - `message_id`: `string` (required)
       - Description:
         > Specifies the `wamid` of the message received that contained the reaction.
@@ -1948,8 +2450,9 @@
 - Shape: `object`
   - Description:
     > Card component containing the parameters of the message.
+  - Required properties: `card_index`
   - Properties:
-    - `card_index`: `integer (int32)`
+    - `card_index`: `integer (int32)` (required)
       - Description:
         > **Required.**
         > Zero-indexed order in which card appears within the card carousel. 0 indicates first card, 1 indicates second card, etc.
@@ -1994,6 +2497,20 @@
 
 - Reference: `#/components/schemas/WhatsappMessageTemplateComponentParameter`
 - Shape: `object`
+  - `allOf` composition (preserved; not inferred SDK inheritance):
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+    - inline schema
+  - Required properties: `type`
   - Properties:
     - `action`: `#/components/schemas/WhatsappMessageTemplateComponentParameterAction`
     - `coupon_code`: `string`
@@ -2010,7 +2527,7 @@
       - Description:
         > **Required when `type` = `group_id`.**
         > WhatsApp group ID used by group invite link templates.
-      - Constraints: example="120363345678901234@g.us"
+      - Constraints: example="Y2FwaV9ncm91cDpFWEFNUExFX0dST1VQX0lE"
     - `image`: `#/components/schemas/WhatsappMessageMedia`
       - Description:
         > **Required when the template `HEADER` format is `IMAGE`.**
@@ -2028,7 +2545,7 @@
         > **Required when `type` = `text`.**
         > The message's text. For the header component, the character limit is 60 characters. For the body component, the character limit is 1024 characters.
         > For url buttons, it indicates the developer-provided suffix that is appended to the predefined prefix URL in the template.
-    - `type`: `string`
+    - `type`: `string` (required)
       - Description:
         > **Required.**
         > Component parameter type.
@@ -2048,6 +2565,22 @@
     - `video`: `#/components/schemas/WhatsappMessageMedia`
       - Description:
         > **Required when the template `HEADER` format is `VIDEO`.**
+  - Effective wire object after merging `allOf` (use this shape in response adapters):
+    - Required properties: `type`
+    - Properties:
+      - `action`: `#/components/schemas/WhatsappMessageTemplateComponentParameterAction`
+      - `coupon_code`: `string`
+      - `document`: `#/components/schemas/WhatsappMessageMedia`
+      - `gif`: `#/components/schemas/WhatsappMessageMedia`
+      - `group_id`: `string`
+      - `image`: `#/components/schemas/WhatsappMessageMedia`
+      - `limited_time_offer`: `#/components/schemas/WhatsappMessageTemplateComponentParameterLimitedTimeOffer`
+      - `location`: `#/components/schemas/WhatsappMessageLocation`
+      - `order_status`: `#/components/schemas/WhatsappMessageOrderStatus`
+      - `payload`: `string`
+      - `text`: `string`
+      - `type`: `string` (required)
+      - `video`: `#/components/schemas/WhatsappMessageMedia`
 
 ### `WhatsappMessageTemplateComponentParameterAction`
 
@@ -2060,7 +2593,6 @@
       - Description:
         > Use for `FLOW` buttons.
         > JSON object with the data payload for the first screen.
-      - Constraints: additionalProperties={"type": "object"}
     - `flow_token`: `string`
       - Description:
         > Use for `FLOW` buttons.
@@ -2103,8 +2635,9 @@
 
 - Reference: `#/components/schemas/WhatsappMessageTemplateComponentParameterActionSectionProductItem`
 - Shape: `object`
+  - Required properties: `product_retailer_id`
   - Properties:
-    - `product_retailer_id`: `string`
+    - `product_retailer_id`: `string` (required)
       - Description:
         > SKU number of the item you want to appear in the section.
         > SKU numbers are labeled as **Content ID** in the [Commerce Manager](https://business.facebook.com/commerce).
@@ -2115,8 +2648,9 @@
 - Shape: `object`
   - Description:
     > Required if template uses offer expiration details.
+  - Required properties: `expiration_time_ms`
   - Properties:
-    - `expiration_time_ms`: `integer (int64)`
+    - `expiration_time_ms`: `integer (int64)` (required)
       - Description:
         > **Required.**
         > Offer code expiration time as a UNIX timestamp in milliseconds.
@@ -2171,7 +2705,8 @@
     > - `service`: Indicates the conversation was billed at service rate.
     >
     > See also [Conversation-Based Pricing](https://developers.facebook.com/docs/whatsapp/pricing).
-  - Constraints: enum=["referral_conversion", "authentication", "authentication_international", "marketing", "marketing_lite", "utility", "service"]
+    > - `marketing_lite_bidding`: A marketing message billed through Marketing Lite bidding (Max Price).
+  - Constraints: enum=["referral_conversion", "authentication", "authentication_international", "marketing", "marketing_lite", "utility", "service", "marketing_lite_bidding"]
 
 ### `WhatsappPricingModel`
 

@@ -1,8 +1,8 @@
 # Coverage matrix schema
 
 Use one row per selected atomic capability. `full-first-wave` requires exactly
-19 rows; `full-whatsapp-operations` requires exactly 62 rows; and
-`full-supported-operations` requires exactly 90 rows. None permits silent
+19 rows; `full-whatsapp-operations` requires exactly 69 rows; and
+`full-supported-operations` requires exactly 97 rows. None permits silent
 omissions.
 
 ## Required fields

@@ -4,7 +4,7 @@
 ## Provenance
 
 - Source: `ycloud-api-v2.yaml` (pinned release snapshot).
-- Source SHA-256: `8592bd4cc37186655a480dd86ce6bac6731543727327a2871d9103a0b8ed9e81`
+- Source SHA-256: `c72af0a668eb4ed239d7586b316a762c645fdfdf059876f490381ff567244474`
 - OpenAPI version: `3.0.0`
 - API info.version: `v2`
 - This derived reference does not replace the upstream API Owner's canonical source.
@@ -436,7 +436,7 @@
     - `type`: `string` (required)
       - Description:
         > Data type of the contact attribute.
-      - Constraints: enum=["BOOLEAN", "TEXT", "TIME", "ARRAY"]; example="BOOLEAN"
+      - Constraints: enum=["BOOLEAN", "TEXT", "LONG_TEXT", "TIME", "NUMBER", "ARRAY"]; example="BOOLEAN"
     - `values`: `array`
       - Description:
         > Array of possible values for this attribute.
@@ -724,6 +724,12 @@
       - Description:
         > A human-readable representation of the error. It is intended as an aid to developers and is not suitable for exposure to end users.
       - Constraints: example="The requested resource does not exist."
+    - `messengerApiError`: `#/components/schemas/MessengerApiError`
+      - Description:
+        > Numeric Meta diagnostics for a confirmed Messenger submission refusal. Omitted when unavailable.
+    - `metaBusinessAgentApiError`: `#/components/schemas/MetaBusinessAgentApiError`
+      - Description:
+        > Sanitized upstream details returned when a Meta Business Agent request fails.
     - `requestId`: `string`
       - Description:
         > Each API request has an associated request ID. It conveys the response header `YCloud-Request-ID` used for the convenience of the consumer.
@@ -749,6 +755,38 @@
   - Required properties: `error`
   - Properties:
     - `error`: `#/components/schemas/Error` (required)
+      - Description:
+        > Contains the error code and human-readable message for the API error.
+
+### `MessengerApiError`
+
+- Reference: `#/components/schemas/MessengerApiError`
+- Shape: `object`
+  - Description:
+    > Numeric provider diagnostics only. Does not contain raw Meta error text or access credentials.
+  - Required properties: `code`
+  - Properties:
+    - `code`: `string` (required)
+      - Description:
+        > Meta error code, encoded as a string.
+      - Constraints: example="100"
+    - `subcode`: `string`
+      - Description:
+        > Meta error subcode, encoded as a string. Omitted if Meta did not provide it.
+      - Constraints: example="2018276"
+
+### `MetaBusinessAgentApiError`
+
+- Reference: `#/components/schemas/MetaBusinessAgentApiError`
+- Shape: `object`
+  - Description:
+    > Sanitized details from a failed Meta Business Agent upstream request.
+  - Properties:
+    - `detail`: `string`
+    - `requestId`: `string`
+    - `status`: `integer (int32)`
+    - `title`: `string`
+    - `type`: `string`
 
 ### `Page`
 
@@ -789,7 +827,7 @@
       - Description:
         > An error code.
       - Constraints: example=200002
-    - `error_data`: `object`
+    - `error_data`: inline schema
       - Description:
         > Additional data about the error. A string or map.
         > - For template APIs, this field is a string describing the reason for the error.

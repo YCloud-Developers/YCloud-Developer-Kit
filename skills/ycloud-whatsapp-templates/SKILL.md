@@ -104,6 +104,12 @@ and stop.
    the parameter overrides included in a later send request.
    Apply the same request validator before both sandbox storage and live
    transport so live mode cannot bypass component/category/button validation.
+   A `REQUEST_CONTACT_INFO` button requires its text to be exactly
+   `Share Contact Info`. Max Price `bidSpec` applies only to `MARKETING`
+   templates: on create, omit it for rate-card pricing or supply a valid
+   `maxBid`; on edit, omit it or send `null` to keep the current setting, and
+   send `{}` only when the user asks to clear bidding. Country multiplier
+   overrides (up to 50 countries) replace the stored list as a whole.
 4. Keep API keys server-side and out of browser/mobile code, URLs, logs, source
    control, and snippets. Use scoped credential injection for live operations
    and read only templates or analytics needed for the request.

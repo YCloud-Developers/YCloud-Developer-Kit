@@ -157,7 +157,7 @@
 | `138017` | `synchronous_response` | `400` | `calling_conflict` | `non_transient` | `reconcile` |
 | `139000` | `synchronous_response` | `400` | `integrity` | `non_transient` | `do_not_retry` |
 
-### Operation replay profiles (88)
+### Operation replay profiles (95)
 
 | Operation | Method | Side effect | Result channel | Replay safety | Auto retry | OpenAPI failure gap |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -219,14 +219,18 @@
 | `whatsapp_group-retrieve-invite-link` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `false` |
 | `whatsapp_group-send-invite-link-message` | `POST` | `send` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_group-update-settings` | `PATCH` | `update` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
+| `whatsapp_group_message-retrieve` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `false` |
+| `whatsapp_group_message-send-directly` | `POST` | `send` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_inbound_message-mark-as-read` | `POST` | `create` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_inbound_message-typing` | `POST` | `create` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_media-upload` | `POST` | `upload` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_message-retrieve` | `GET` | `read` | `retrieval_observation` | `replay_safe_read` | `conditional` | `false` |
-| `whatsapp_message-send` | `POST` | `send` | `queued_async_status` | `not_confirmed` | `never` | `true` |
-| `whatsapp_message-send-directly` | `POST` | `send` | `synchronous_provider_response` | `not_confirmed` | `never` | `true` |
+| `whatsapp_message-send` | `POST` | `send` | `queued_async_status` | `not_confirmed` | `never` | `false` |
+| `whatsapp_message-send-directly` | `POST` | `send` | `synchronous_provider_response` | `not_confirmed` | `never` | `false` |
+| `whatsapp_message-submit-sample` | `POST` | `create` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_phone_number-delete-business-username` | `DELETE` | `delete` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_phone_number-delete-contact-book-entry` | `DELETE` | `delete` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
+| `whatsapp_phone_number-get-contact-book-entry` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `false` |
 | `whatsapp_phone_number-list` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `true` |
 | `whatsapp_phone_number-register` | `POST` | `create` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_phone_number-retrieve` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `false` |
@@ -247,6 +251,9 @@
 | `whatsapp_template-edit-by-name-and-language` | `PATCH` | `update` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_template-list` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `true` |
 | `whatsapp_template-retrieve-by-name-and-language` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `false` |
+| `whatsapp_user-block` | `POST` | `create` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
+| `whatsapp_user-list-blocked` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `false` |
+| `whatsapp_user-unblock` | `POST` | `create` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_waba-retrieve-automatic-creative-optimizations` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `false` |
 | `whatsapp_waba-update-automatic-creative-optimizations` | `PATCH` | `update` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 

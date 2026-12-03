@@ -1,7 +1,7 @@
 # Full first-wave mode
 
 Cover the original first-wave compatibility subset, not all currently supported
-Developer Kit capabilities. State `17/95` prominently and
+Developer Kit capabilities. State `17/128` prominently and
 account for exactly 19 coverage rows: 17 API operations + 2 cross-cutting
 capabilities (API Authentication and the common Webhook Receiver).
 
@@ -13,9 +13,9 @@ capabilities (API Authentication and the common Webhook Receiver).
   deliverable cannot.
 - Do not equate navigation, forms, hard-coded JSON, or operation labels with
   implementation.
-- Disclose the nonselected current classifications: 43 second-wave covered
-  operations, 28 third-wave covered operations, and 7 excluded by product decision. Do not
-  call the 71 later-wave operations unsupported or describe product exclusion
+- Disclose the nonselected current classifications: 50 second-wave covered
+  operations, 28 third-wave covered operations, 26 future operations, and 7 excluded by product decision. Do not
+  call the 78 later-wave operations unsupported or describe product exclusion
   as provider deprecation.
 - Full-first-wave by itself does not request a dashboard. Use the project's
   existing architecture and expose only interfaces the user requested.

@@ -4,7 +4,7 @@
 ## Provenance
 
 - Source: `ycloud-api-v2.yaml` (pinned release snapshot).
-- Source SHA-256: `8592bd4cc37186655a480dd86ce6bac6731543727327a2871d9103a0b8ed9e81`
+- Source SHA-256: `c72af0a668eb4ed239d7586b316a762c645fdfdf059876f490381ff567244474`
 - OpenAPI version: `3.0.0`
 - API info.version: `v2`
 - This derived reference does not replace the upstream API Owner's canonical source.
@@ -12,8 +12,8 @@
 
 ## Scope and handoff
 
-- These fifteen operations cover phone-number registration, profile, settings, commerce, business username, and contact-book boundaries. Apply the shared execution policy.
-- Operation coverage: `15`
+- These nineteen operations cover phone-number registration, profile, settings, commerce, business username, contact-book entries, and blocked users. Apply the shared execution policy; block and unblock change who can message the number.
+- Operation coverage: `19`
 
 ## Operations
 
@@ -382,7 +382,172 @@
     - `application/json`: `#/components/schemas/ErrorResponse`
       - `$ref`: `#/components/schemas/ErrorResponse`
 
+### `GET /whatsapp/phoneNumbers/{wabaId}/{phoneNumber}/contactBook/{bsuid}` — `whatsapp_phone_number-get-contact-book-entry`
+
+- Summary: Check a Meta contact book entry
+- Description:
+  > Checks whether Meta has a phone number entry for this standard BSUID in this business phone number contact book, without returning the phone number. Uses the same account API key, available WABA ownership and bound phone checks as DELETE. Parent BSUIDs are unsupported; Developer App API keys return 403. Successful responses contain required boolean present; provider failures are not converted to false.
+- Parameters:
+  - `wabaId` (path, required): `string`
+    > WhatsApp Business Account ID.
+    - Constraints: example="whatsapp-business-account-id"
+  - `phoneNumber` (path, required): `string`
+    > Phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format, bound to the specified WABA in YCloud. When constructing the path manually, URL-encode the leading `+` as `%2B`.
+    - Constraints: example="+16315551111"
+  - `bsuid` (path, required): `string`
+    > Standard WhatsApp Business-scoped user ID (BSUID) from the same Meta business portfolio as the phone number. Parent BSUIDs containing `.ENT.` are not supported.
+    - Constraints: pattern="^[A-Z]{2}\\.[0-9]+$"; example="US.11815799212886844830"
+- Request body: none
+- Responses:
+  - `200`: The presence check completed successfully.
+    - `application/json`: `#/components/schemas/WhatsappContactBookEntryResult`
+      - `$ref`: `#/components/schemas/WhatsappContactBookEntryResult`
+  - `400`: One or more path parameters are invalid, or Meta returned HTTP 400 for the presence check.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `403`: The API key is not permitted to call this endpoint, the specified WABA is unavailable to the authenticated YCloud account, the phone number is unavailable or not bound to that WABA in YCloud, or Meta returned HTTP 403.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `404`: Meta returned HTTP 404 for the phone number's upstream contact book resource. This status is not used when no matching contact book entry exists; that case returns HTTP 200 with `present=false`.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
+### `POST /whatsapp/{businessPhoneNumber}/blockUsers` — `whatsapp_user-block`
+
+- Summary: Block users
+- Description:
+  > Blocks users from sending messages to the specified WhatsApp business phone number.
+  > You must have management permissions for this business phone number.
+  > YCloud synchronizes the operation with Meta's WhatsApp platform.
+  >
+  > Provide at least one non-empty list: `users` for phone numbers in E.164 format or
+  > `userIds` for WhatsApp Business-scoped user IDs (BSUIDs). You can provide both lists,
+  > with at most 100 entries in total. Check `block_users.added_users` for successful
+  > results and `block_users.failed_users` for per-user failures.
+- Parameters:
+  - `businessPhoneNumber` (path, required): `string`
+    > The WhatsApp business phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+    - Constraints: example="+16315551111"
+- Request body: required
+  - `application/json`: `#/components/schemas/WhatsappBlockUsersRequest`
+    - `$ref`: `#/components/schemas/WhatsappBlockUsersRequest`
+- Responses:
+  - `200`: Successfully processed the block request. Check the successful and failed user lists.
+    - `application/json`: `#/components/schemas/WhatsappBlockUsersResponse`
+      - `$ref`: `#/components/schemas/WhatsappBlockUsersResponse`
+  - `400`: Invalid request parameters, or Meta rejected the request. Meta errors are included in `error.whatsappApiError`.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `401`: Authentication failed. The API key is invalid or expired.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `403`: You do not have permission to access this resource, the business phone number is not registered with YCloud, or its WABA is unavailable to your account.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `429`: The request rate limit was exceeded.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `500`: An internal server error occurred.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
+### `POST /whatsapp/{businessPhoneNumber}/unblockUsers` — `whatsapp_user-unblock`
+
+- Summary: Unblock users
+- Description:
+  > Removes users from the blocklist so they can send messages to the specified
+  > WhatsApp business phone number again. You must have management permissions
+  > for this business phone number. YCloud synchronizes the operation with Meta's WhatsApp platform.
+  >
+  > Provide at least one non-empty list: `users` for phone numbers in E.164 format or
+  > `userIds` for WhatsApp Business-scoped user IDs (BSUIDs). You can provide both lists,
+  > with at most 100 entries in total. Check `block_users.removed_users` for successful
+  > results and `block_users.failed_users` for per-user failures.
+- Parameters:
+  - `businessPhoneNumber` (path, required): `string`
+    > The WhatsApp business phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+    - Constraints: example="+16315551111"
+- Request body: required
+  - `application/json`: `#/components/schemas/WhatsappBlockUsersRequest`
+    - `$ref`: `#/components/schemas/WhatsappBlockUsersRequest`
+- Responses:
+  - `200`: Successfully processed the unblock request. Check the result for each user.
+    - `application/json`: `#/components/schemas/WhatsappBlockUsersResponse`
+      - `$ref`: `#/components/schemas/WhatsappBlockUsersResponse`
+  - `400`: Invalid request parameters, or Meta rejected the request. Meta errors are included in `error.whatsappApiError`.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `401`: Authentication failed. The API key is invalid or expired.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `403`: You do not have permission to access this resource, the business phone number is not registered with YCloud, or its WABA is unavailable to your account.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `429`: The request rate limit was exceeded.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `500`: An internal server error occurred.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
+### `GET /whatsapp/{businessPhoneNumber}/blockedUsers` — `whatsapp_user-list-blocked`
+
+- Summary: List blocked users
+- Description:
+  > Lists blocked users for the specified WhatsApp business phone number.
+  > You must have management permissions for this business phone number.
+  >
+  > Results come from Meta's blocklist. Users do not need to exist in YCloud Contacts
+  > to appear in the results. The response includes the available phone and user IDs;
+  > it does not include contact details or block timestamps.
+  >
+  > Use cursor pagination. Omit the cursors for the first request, then pass
+  > `cursor.after` as `pageAfter` to request the next page, or `cursor.before`
+  > as `pageBefore` to request the previous page.
+- Parameters:
+  - `businessPhoneNumber` (path, required): `string`
+    > The WhatsApp business phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+    - Constraints: example="+16315551111"
+  - `limit` (query, optional): `integer`
+    > Maximum number of items to request, from 1 to 100. Set this explicitly to control the page size.
+    - Constraints: minimum=1; maximum=100; example=10
+  - `pageAfter` (query, optional): `string`
+    > The `cursor.after` value from the previous response. Omit it for the first page.
+  - `pageBefore` (query, optional): `string`
+    > The `cursor.before` value from a response. Use it to request the previous page.
+- Request body: none
+- Responses:
+  - `200`: Successfully retrieved the blocked users from Meta.
+    - `application/json`: `#/components/schemas/WhatsappBlockedUsersPage`
+      - `$ref`: `#/components/schemas/WhatsappBlockedUsersPage`
+  - `400`: Invalid request parameters, or Meta rejected the request. Meta errors are included in `error.whatsappApiError`.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `401`: Authentication failed. The API key is invalid or expired.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `403`: You do not have permission to access this resource, the business phone number is not registered with YCloud, or its WABA is unavailable to your account.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `429`: The request rate limit was exceeded.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+  - `500`: An internal server error occurred.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
 ## Referenced schema and parameter shapes
+
+### `businessPhoneNumber-in_path`
+
+- Reference: `#/components/parameters/businessPhoneNumber-in_path`
+- Parameter name: `businessPhoneNumber`
+- Location: `path`
+- Required: `true`
+- Description:
+  > The WhatsApp business phone number in [E.164](https://en.wikipedia.org/wiki/E.164) format.
+- Schema: `string`
+  - Constraints: example="+16315551111"
 
 ### `filter_wabaId`
 
@@ -429,12 +594,53 @@
 - Schema: `integer (int32)`
   - Constraints: minimum=1; maximum=100; default=1
 
+### `WhatsappBlockedUsersBadRequest`
+
+- Reference: `#/components/responses/WhatsappBlockedUsersBadRequest`
+- Responses:
+  - `component`: Invalid request parameters, or Meta rejected the request. Meta errors are included in `error.whatsappApiError`.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
+### `WhatsappBlockedUsersForbidden`
+
+- Reference: `#/components/responses/WhatsappBlockedUsersForbidden`
+- Responses:
+  - `component`: You do not have permission to access this resource, the business phone number is not registered with YCloud, or its WABA is unavailable to your account.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
+### `WhatsappBlockedUsersInternalError`
+
+- Reference: `#/components/responses/WhatsappBlockedUsersInternalError`
+- Responses:
+  - `component`: An internal server error occurred.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
+### `WhatsappBlockedUsersRateLimited`
+
+- Reference: `#/components/responses/WhatsappBlockedUsersRateLimited`
+- Responses:
+  - `component`: The request rate limit was exceeded.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
+### `WhatsappBlockedUsersUnauthorized`
+
+- Reference: `#/components/responses/WhatsappBlockedUsersUnauthorized`
+- Responses:
+  - `component`: Authentication failed. The API key is invalid or expired.
+    - `application/json`: `#/components/schemas/ErrorResponse`
+      - `$ref`: `#/components/schemas/ErrorResponse`
+
 ### `CallingCaptureSettings`
 
 - Reference: `#/components/schemas/CallingCaptureSettings`
 - Shape: `object`
   - Description:
     > Phone-number-level recording and transcription capture settings used for new WhatsApp calls.
+  - Required properties: `recordingEnabled`, `transcriptionEnabled`
   - Properties:
     - `announcementLanguage`: `string`
       - Description:
@@ -444,10 +650,10 @@
       - Description:
         > Customer-defined capture purpose passed to the Calling provider configuration. Required when either capture switch is enabled.
       - Constraints: maxLength=250; example="quality_assurance"
-    - `recordingEnabled`: `boolean`
+    - `recordingEnabled`: `boolean` (required)
       - Description:
         > Whether recording capture is enabled.
-    - `transcriptionEnabled`: `boolean`
+    - `transcriptionEnabled`: `boolean` (required)
       - Description:
         > Whether transcription capture is enabled.
 
@@ -469,6 +675,12 @@
       - Description:
         > A human-readable representation of the error. It is intended as an aid to developers and is not suitable for exposure to end users.
       - Constraints: example="The requested resource does not exist."
+    - `messengerApiError`: `#/components/schemas/MessengerApiError`
+      - Description:
+        > Numeric Meta diagnostics for a confirmed Messenger submission refusal. Omitted when unavailable.
+    - `metaBusinessAgentApiError`: `#/components/schemas/MetaBusinessAgentApiError`
+      - Description:
+        > Sanitized upstream details returned when a Meta Business Agent request fails.
     - `requestId`: `string`
       - Description:
         > Each API request has an associated request ID. It conveys the response header `YCloud-Request-ID` used for the convenience of the consumer.
@@ -494,6 +706,38 @@
   - Required properties: `error`
   - Properties:
     - `error`: `#/components/schemas/Error` (required)
+      - Description:
+        > Contains the error code and human-readable message for the API error.
+
+### `MessengerApiError`
+
+- Reference: `#/components/schemas/MessengerApiError`
+- Shape: `object`
+  - Description:
+    > Numeric provider diagnostics only. Does not contain raw Meta error text or access credentials.
+  - Required properties: `code`
+  - Properties:
+    - `code`: `string` (required)
+      - Description:
+        > Meta error code, encoded as a string.
+      - Constraints: example="100"
+    - `subcode`: `string`
+      - Description:
+        > Meta error subcode, encoded as a string. Omitted if Meta did not provide it.
+      - Constraints: example="2018276"
+
+### `MetaBusinessAgentApiError`
+
+- Reference: `#/components/schemas/MetaBusinessAgentApiError`
+- Shape: `object`
+  - Description:
+    > Sanitized details from a failed Meta Business Agent upstream request.
+  - Properties:
+    - `detail`: `string`
+    - `requestId`: `string`
+    - `status`: `integer (int32)`
+    - `title`: `string`
+    - `type`: `string`
 
 ### `Page`
 
@@ -534,7 +778,7 @@
       - Description:
         > An error code.
       - Constraints: example=200002
-    - `error_data`: `object`
+    - `error_data`: inline schema
       - Description:
         > Additional data about the error. A string or map.
         > - For template APIs, this field is a string describing the reason for the error.
@@ -567,6 +811,100 @@
       - Description:
         > Error type.
       - Constraints: example="OAuthException"
+
+### `WhatsappBlockUser`
+
+- Reference: `#/components/schemas/WhatsappBlockUser`
+- Shape: `object`
+  - Properties:
+    - `input`: `string`
+      - Description:
+        > User identifier returned for the operation.
+      - Constraints: example="+12025550101"
+    - `user_id`: `string`
+      - Description:
+        > WhatsApp Business-scoped user ID (BSUID), when available.
+      - Constraints: example="US.123456789012345"
+    - `wa_id`: `string`
+      - Description:
+        > WhatsApp ID, when available.
+      - Constraints: example="12025550101"
+
+### `WhatsappBlockUsersRequest`
+
+- Reference: `#/components/schemas/WhatsappBlockUsersRequest`
+- Shape: `object`
+  - Description:
+    > Users to block or unblock. Provide at least one non-empty list of phone numbers
+    > or WhatsApp Business-scoped user IDs (BSUIDs). You can provide both lists.
+    > The combined number of entries in `users` and `userIds` must not exceed 100.
+  - Properties:
+    - `userIds`: `array`
+      - Description:
+        > WhatsApp Business-scoped user IDs (BSUIDs), including parent BSUIDs.
+        > Values are trimmed and normalized to uppercase. These share the
+        > 100-entry request limit with `users`.
+      - Constraints: maxItems=100; example=["US.123456789012345"]
+      - Items: `string`
+    - `users`: `array`
+      - Description:
+        > User phone numbers in E.164 format. These share the 100-entry request limit with `userIds`.
+      - Constraints: maxItems=100; example=["+12025550101"]
+      - Items: `string`
+
+### `WhatsappBlockUsersResponse`
+
+- Reference: `#/components/schemas/WhatsappBlockUsersResponse`
+- Shape: `object`
+  - Properties:
+    - `block_users`: `object`
+    - `errors`: `#/components/schemas/WhatsappApiError`
+    - `messaging_product`: `string`
+      - Description:
+        > Messaging product used for the operation.
+      - Constraints: example="whatsapp"
+
+### `WhatsappBlockedUser`
+
+- Reference: `#/components/schemas/WhatsappBlockedUser`
+- Shape: `object`
+  - Properties:
+    - `parentUserId`: `string`
+      - Description:
+        > Parent WhatsApp Business-scoped user ID.
+      - Constraints: example="US.ENT.123456789012345"
+    - `phoneNumber`: `string`
+      - Description:
+        > User phone number in E.164 format.
+      - Constraints: example="+12025550101"
+    - `userId`: `string`
+      - Description:
+        > WhatsApp Business-scoped user ID (BSUID).
+      - Constraints: example="US.123456789012345"
+    - `waId`: `string`
+      - Description:
+        > WhatsApp ID.
+      - Constraints: example="12025550101"
+
+### `WhatsappBlockedUsersPage`
+
+- Reference: `#/components/schemas/WhatsappBlockedUsersPage`
+- Shape: `object`
+  - Properties:
+    - `cursor`: `object`
+    - `items`: `array`
+      - Description:
+        > Blocked users returned by Meta.
+      - Items: `#/components/schemas/WhatsappBlockedUser`
+    - `length`: `integer`
+      - Description:
+        > Actual number of items in this page.
+    - `limit`: `integer`
+      - Description:
+        > Number of items per page.
+    - `offset`: `integer`
+      - Description:
+        > Always 0 for this cursor-paginated endpoint. Use cursors to navigate.
 
 ### `WhatsappBusinessUsername`
 
@@ -722,6 +1060,17 @@
         > Always `true` in an HTTP 200 response.
       - Constraints: example=true
 
+### `WhatsappContactBookEntryResult`
+
+- Reference: `#/components/schemas/WhatsappContactBookEntryResult`
+- Shape: `object`
+  - Required properties: `present`
+  - Properties:
+    - `present`: `boolean` (required)
+      - Description:
+        > Whether a phone number entry exists for this BSUID in the phone number contact book.
+      - Constraints: example=true
+
 ### `WhatsappPhoneNameUpdateRequest`
 
 - Reference: `#/components/schemas/WhatsappPhoneNameUpdateRequest`
@@ -763,6 +1112,10 @@
       - Description:
         > Active Business Username for this phone number. The value is a plain username without `@`.
       - Constraints: example="acme.support"
+    - `businessUsernameContext`: `string`
+      - Description:
+        > Optional context of this username notification. revoked is included only when the username from a successful current Meta query matches this revoked notification. Omitted for an obsolete revocation or a notification without context; it does not expose historical page warnings.
+      - Constraints: example="revoked"
     - `businessUsernameStatus`: `#/components/schemas/WhatsappBusinessUsernameStatus`
     - `businessUsernameUpdatedAt`: `string (date-time)`
       - Description:

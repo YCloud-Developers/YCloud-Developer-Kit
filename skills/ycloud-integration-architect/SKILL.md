@@ -44,13 +44,14 @@ authorization_scope: account, environment, targets, operations, credential refer
 ```
 
 - Default to `focused` when the user names a concrete outcome or domain.
-- “All currently supported capabilities” means `full-supported-operations`: 88
-  API operations plus 2 cross-cutting capabilities = 90 coverage rows.
+- “All currently supported capabilities” means `full-supported-operations`: 95
+  API operations plus 2 cross-cutting capabilities = 97 coverage rows.
 - `full-first-wave` remains a compatibility mode: 17 API operations + 2
   cross-cutting capabilities = 19 coverage rows.
-- “All YCloud APIs” requires an explicit `88 API operations + 2 cross-cutting capabilities = 90 coverage rows`
-  disclosure, with 7 operations excluded by product decision. Product exclusion
-  is not provider deprecation; never claim all 95 are covered.
+- “All YCloud APIs” requires an explicit `95 API operations + 2 cross-cutting capabilities = 97 coverage rows`
+  disclosure, with 26 future operations (Messenger, Meta Business Agent, CTWA)
+  and 7 operations excluded by product decision. Future and product-excluded
+  operations are not provider deprecation; never claim all 128 are covered.
 - Select `test-console` only when the user asks for a test UI, console, explorer,
   or comparable interactive surface. Do not turn `full-first-wave` into a
   dashboard on its own.
@@ -168,8 +169,8 @@ yourself; do not finish with instructions for the user to invoke every domain
 Skill manually.
 
 For `full-first-wave`, account for all 19 rows. For
-`full-whatsapp-operations`, account for all 62 rows. For
-`full-supported-operations`, account for all 90 rows. A row is not implemented merely
+`full-whatsapp-operations`, account for all 69 rows. For
+`full-supported-operations`, account for all 97 rows. A row is not implemented merely
 because a menu, card, route name, sample JSON, or button exists. Implemented rows
 need a linked adapter/handler/service artifact and behavioral test evidence.
 Deferred and blocked rows are allowed only with explicit reasons; silent omissions

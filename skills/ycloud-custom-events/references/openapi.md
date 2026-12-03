@@ -4,7 +4,7 @@
 ## Provenance
 
 - Source: `ycloud-api-v2.yaml` (pinned release snapshot).
-- Source SHA-256: `8592bd4cc37186655a480dd86ce6bac6731543727327a2871d9103a0b8ed9e81`
+- Source SHA-256: `c72af0a668eb4ed239d7586b316a762c645fdfdf059876f490381ff567244474`
 - OpenAPI version: `3.0.0`
 - API info.version: `v2`
 - This derived reference does not replace the upstream API Owner's canonical source.
@@ -73,13 +73,13 @@
 
 - Summary: Send an event
 - Description:
-  > Sends an event.
+  > Sends an occurrence of a previously defined custom event. For contact events, identify the contact using one of a contact ID, phone number, or Meta username.
 - Parameters: none
 - Request body: required
   - `application/json`: `#/components/schemas/CustomEventSendRequest`
     - `$ref`: `#/components/schemas/CustomEventSendRequest`
 - Responses:
-  - `200`: Successfully sent the event.
+  - `200`: Successfully accepted the event. Returns an empty JSON object.
 
 ### `PATCH /event/definitions/{name}` — `custom_events-update-definition`
 
@@ -329,11 +329,26 @@
 - Shape: `object`
   - Description:
     > Contains the properties of the custom event data to be sent.
+    > For events defined with `objectType` as `CONTACT`, provide one of `objectId`, `contactPhoneNumber`, or `contactUsername` to identify the contact.
+    > Only one identifier is used per event. If multiple identifiers are provided, a numeric `objectId` takes precedence, followed by a non-blank `contactPhoneNumber`, then `contactUsername`.
+  - `oneOf` composition:
+    - inline schema
+    - inline schema
+    - inline schema
   - Required properties: `eventName`
   - Properties:
     - `contactPhoneNumber`: `string`
       - Description:
-        > The phone number of the contact for events defined with `objectType` as `CONTACT`.
+        > The contact's phone number in E.164 format for events defined with `objectType` as `CONTACT`.
+        > Used when no numeric `objectId` is provided. Looks up a contact in your account by phone number and creates one if no match exists.
+        > Takes precedence over `contactUsername`.
+      - Constraints: example="+16315551111"
+    - `contactUsername`: `string`
+      - Description:
+        > The Meta username of an existing contact in your account for events defined with `objectType` as `CONTACT`. Provide the username saved on the contact, without the leading `@`.
+        > Used when neither a numeric `objectId` nor a non-blank `contactPhoneNumber` is provided.
+        > If no matching contact exists, the request fails. A username does not automatically create a contact.
+      - Constraints: example="customer_demo"
     - `eventName`: `string` (required)
       - Description:
         > Name of the event.
@@ -342,7 +357,8 @@
     - `objectId`: `string`
       - Description:
         > ID of the object that the event is associated with.
-        > For events defined with `objectType` as `CONTACT`, the `objectId` should be a `contact` ID. Alternatively, you can use the `contactPhoneNumber` field to specify the contact.
+        > For events defined with `objectType` as `CONTACT`, provide the numeric ID of an existing contact in your account.
+        > A numeric `objectId` takes precedence over `contactPhoneNumber` and `contactUsername`. If that contact is not found, the request fails without trying another identifier.
     - `occurTime`: `string (date-time)`
       - Description:
         > The time at which the event occurred, formatted in [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339). e.g., `2022-06-01T12:00:00.000Z`,
@@ -371,6 +387,12 @@
       - Description:
         > A human-readable representation of the error. It is intended as an aid to developers and is not suitable for exposure to end users.
       - Constraints: example="The requested resource does not exist."
+    - `messengerApiError`: `#/components/schemas/MessengerApiError`
+      - Description:
+        > Numeric Meta diagnostics for a confirmed Messenger submission refusal. Omitted when unavailable.
+    - `metaBusinessAgentApiError`: `#/components/schemas/MetaBusinessAgentApiError`
+      - Description:
+        > Sanitized upstream details returned when a Meta Business Agent request fails.
     - `requestId`: `string`
       - Description:
         > Each API request has an associated request ID. It conveys the response header `YCloud-Request-ID` used for the convenience of the consumer.
@@ -396,6 +418,38 @@
   - Required properties: `error`
   - Properties:
     - `error`: `#/components/schemas/Error` (required)
+      - Description:
+        > Contains the error code and human-readable message for the API error.
+
+### `MessengerApiError`
+
+- Reference: `#/components/schemas/MessengerApiError`
+- Shape: `object`
+  - Description:
+    > Numeric provider diagnostics only. Does not contain raw Meta error text or access credentials.
+  - Required properties: `code`
+  - Properties:
+    - `code`: `string` (required)
+      - Description:
+        > Meta error code, encoded as a string.
+      - Constraints: example="100"
+    - `subcode`: `string`
+      - Description:
+        > Meta error subcode, encoded as a string. Omitted if Meta did not provide it.
+      - Constraints: example="2018276"
+
+### `MetaBusinessAgentApiError`
+
+- Reference: `#/components/schemas/MetaBusinessAgentApiError`
+- Shape: `object`
+  - Description:
+    > Sanitized details from a failed Meta Business Agent upstream request.
+  - Properties:
+    - `detail`: `string`
+    - `requestId`: `string`
+    - `status`: `integer (int32)`
+    - `title`: `string`
+    - `type`: `string`
 
 ### `WhatsappApiError`
 
@@ -409,7 +463,7 @@
       - Description:
         > An error code.
       - Constraints: example=200002
-    - `error_data`: `object`
+    - `error_data`: inline schema
       - Description:
         > Additional data about the error. A string or map.
         > - For template APIs, this field is a string describing the reason for the error.

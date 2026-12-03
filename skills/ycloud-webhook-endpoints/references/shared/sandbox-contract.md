@@ -57,4 +57,4 @@ classification.
 
 ## Evidence
 
-The source distribution's `ycloud-sandbox-server/contracts/v1/provenance.json` binds the fixtures to Plugin `0.7.8`, OpenAPI SHA-256 `8592bd4cc37186655a480dd86ce6bac6731543727327a2871d9103a0b8ed9e81`, failure contract v1, Webhook contract and vectors. Python repository tests plus Node/Java fixture consumers are the executable evidence. A passing mock test is not evidence that a real API call, message delivery, endpoint change, or production deployment occurred.
+The source distribution's `ycloud-sandbox-server/contracts/v1/provenance.json` binds the fixtures to Plugin `0.7.8`, OpenAPI SHA-256 `c72af0a668eb4ed239d7586b316a762c645fdfdf059876f490381ff567244474`, failure contract v1, Webhook contract and vectors. Python repository tests plus Node/Java fixture consumers are the executable evidence. A passing mock test is not evidence that a real API call, message delivery, endpoint change, or production deployment occurred.

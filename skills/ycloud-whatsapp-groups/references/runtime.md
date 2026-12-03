@@ -118,7 +118,7 @@
 | `WHATSAPP_TEMPLATE_UNEDITABLE` | `403` | `precondition` | `non_transient` | `correct_request` |
 | `WHATSAPP_WABA_UNAVAILABLE` | `403` | `authorization` | `conditional` | `reauthorize` |
 
-### Operation replay profiles (12)
+### Operation replay profiles (14)
 
 | Operation | Method | Side effect | Result channel | Replay safety | Auto retry | OpenAPI failure gap |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -134,5 +134,7 @@
 | `whatsapp_group-retrieve-invite-link` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `false` |
 | `whatsapp_group-send-invite-link-message` | `POST` | `send` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 | `whatsapp_group-update-settings` | `PATCH` | `update` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
+| `whatsapp_group_message-retrieve` | `GET` | `read` | `synchronous_read` | `replay_safe_read` | `conditional` | `false` |
+| `whatsapp_group_message-send-directly` | `POST` | `send` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 
 The profile is conservative Kit policy. A mutation with a timeout, connection loss, or lost response is an ambiguous outcome: reconcile, retrieve, or await the documented asynchronous status before any new attempt.

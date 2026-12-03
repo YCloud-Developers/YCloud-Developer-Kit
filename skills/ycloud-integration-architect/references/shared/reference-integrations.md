@@ -28,7 +28,7 @@ execution.
 
 The source distribution pins a dated inventory of the official Java, Node, Go
 and PHP SDK repositories at `v1.16.2`. Each documented 87 operations; 86 IDs
-exactly overlap the pinned 95-operation snapshot and 16 overlap the 17
+exactly overlap the pinned 128-operation snapshot and 16 overlap the 17
 first-wave operations. `whatsapp_template-analytics` is the sole first-wave gap
 and must use the explicitly bounded raw HTTP seam instead of a guessed SDK
 method.

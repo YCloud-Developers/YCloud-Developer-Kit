@@ -5,24 +5,24 @@ Use this summary to select scope and disclose coverage. Exact operation contract
 
 ## Coverage denominator
 
-- Pinned OpenAPI snapshot: **95 operations**.
-- Covered operations: **88** (17 first-wave + 43 second-wave + 28 third-wave).
+- Pinned OpenAPI snapshot: **128 operations**.
+- Covered operations: **95** (17 first-wave + 50 second-wave + 28 third-wave).
 - Cross-cutting capabilities: **2** (API Authentication and common Webhook Receiver).
-- Coverage baseline: **90 atomic rows**.
-- Compatibility baselines: **17 API operations + 2 cross-cutting capabilities = 19 coverage rows** for `full-first-wave`; **60 API operations + 2 cross-cutting capabilities = 62 coverage rows** for `full-whatsapp-operations`.
+- Coverage baseline: **97 atomic rows**.
+- Compatibility baselines: **17 API operations + 2 cross-cutting capabilities = 19 coverage rows** for `full-first-wave`; **67 API operations + 2 cross-cutting capabilities = 69 coverage rows** for `full-whatsapp-operations`.
 - Excluded by product decision: **7 operations**. This does not mean the provider APIs are deprecated.
 
 ## Covered operation owners
 
 | Domain Skill | Wave | Count | Capability IDs |
 | --- | --- | ---: | --- |
-| `ycloud-whatsapp-messages` | `first-wave` | 3 | `whatsapp_message-send-directly`, `whatsapp_message-send`, `whatsapp_message-retrieve` |
+| `ycloud-whatsapp-messages` | `first-wave` + `second-wave` | 4 | `whatsapp_message-send-directly`, `whatsapp_message-send`, `whatsapp_message-retrieve`, `whatsapp_message-submit-sample` |
 | `ycloud-whatsapp-media` | `first-wave` | 1 | `whatsapp_media-upload` |
 | `ycloud-whatsapp-templates` | `first-wave` | 7 | `whatsapp_template-create`, `whatsapp_template-list`, `whatsapp_template-retrieve-by-name-and-language`, `whatsapp_template-edit-by-name-and-language`, `whatsapp_template-delete-by-name`, `whatsapp_template-delete-by-name-and-language`, `whatsapp_template-analytics` |
 | `ycloud-webhook-endpoints` | `first-wave` | 6 | `webhook_endpoint-create`, `webhook_endpoint-list`, `webhook_endpoint-retrieve`, `webhook_endpoint-update`, `webhook_endpoint-delete`, `webhook_endpoint-rotate-secret` |
 | `ycloud-whatsapp-business-accounts` | `second-wave` | 4 | `whatsapp_business_account-list`, `whatsapp_business_account-retrieve`, `whatsapp_waba-retrieve-automatic-creative-optimizations`, `whatsapp_waba-update-automatic-creative-optimizations` |
-| `ycloud-whatsapp-phone-numbers` | `second-wave` | 15 | `whatsapp_phone_number-delete-business-username`, `whatsapp_phone_number-delete-contact-book-entry`, `whatsapp_phone_number-list`, `whatsapp_phone_number-register`, `whatsapp_phone_number-retrieve`, `whatsapp_phone_number-retrieve-business-username`, `whatsapp_phone_number-retrieve-business-username-suggestions`, `whatsapp_phone_number-retrieve-commerce-settings`, `whatsapp_phone_number-retrieve-profile`, `whatsapp_phone_number-retrieve-settings`, `whatsapp_phone_number-save-settings`, `whatsapp_phone_number-update-business-username`, `whatsapp_phone_number-update-commerce-settings`, `whatsapp_phone_number-update-displayName`, `whatsapp_phone_number-update-profile` |
-| `ycloud-whatsapp-groups` | `second-wave` | 12 | `whatsapp_group-approve-join-requests`, `whatsapp_group-create`, `whatsapp_group-delete`, `whatsapp_group-list`, `whatsapp_group-list-join-requests`, `whatsapp_group-reject-join-requests`, `whatsapp_group-remove-participants`, `whatsapp_group-reset-invite-link`, `whatsapp_group-retrieve`, `whatsapp_group-retrieve-invite-link`, `whatsapp_group-send-invite-link-message`, `whatsapp_group-update-settings` |
+| `ycloud-whatsapp-phone-numbers` | `second-wave` | 19 | `whatsapp_phone_number-delete-business-username`, `whatsapp_phone_number-delete-contact-book-entry`, `whatsapp_phone_number-list`, `whatsapp_phone_number-register`, `whatsapp_phone_number-retrieve`, `whatsapp_phone_number-retrieve-business-username`, `whatsapp_phone_number-retrieve-business-username-suggestions`, `whatsapp_phone_number-retrieve-commerce-settings`, `whatsapp_phone_number-retrieve-profile`, `whatsapp_phone_number-retrieve-settings`, `whatsapp_phone_number-save-settings`, `whatsapp_phone_number-update-business-username`, `whatsapp_phone_number-update-commerce-settings`, `whatsapp_phone_number-update-displayName`, `whatsapp_phone_number-update-profile`, `whatsapp_phone_number-get-contact-book-entry`, `whatsapp_user-block`, `whatsapp_user-unblock`, `whatsapp_user-list-blocked` |
+| `ycloud-whatsapp-groups` | `second-wave` | 14 | `whatsapp_group-approve-join-requests`, `whatsapp_group-create`, `whatsapp_group-delete`, `whatsapp_group-list`, `whatsapp_group-list-join-requests`, `whatsapp_group-reject-join-requests`, `whatsapp_group-remove-participants`, `whatsapp_group-reset-invite-link`, `whatsapp_group-retrieve`, `whatsapp_group-retrieve-invite-link`, `whatsapp_group-send-invite-link-message`, `whatsapp_group-update-settings`, `whatsapp_group_message-send-directly`, `whatsapp_group_message-retrieve` |
 | `ycloud-whatsapp-flows` | `second-wave` | 9 | `whatsapp_flow-create`, `whatsapp_flow-delete`, `whatsapp_flow-deprecate`, `whatsapp_flow-list`, `whatsapp_flow-preview`, `whatsapp_flow-publish`, `whatsapp_flow-retrieve`, `whatsapp_flow-update-metadata`, `whatsapp_flow-update-structure` |
 | `ycloud-whatsapp-inbound-messages` | `second-wave` | 2 | `whatsapp_inbound_message-mark-as-read`, `whatsapp_inbound_message-typing` |
 | `ycloud-balance` | `second-wave` | 1 | `balance-retrieve` |
@@ -37,6 +37,9 @@ Use this summary to select scope and disclose coverage. Exact operation contract
 
 | State | Domain/tag | Count | Operation IDs |
 | --- | --- | ---: | --- |
+| `future` | CTWA | 2 | `ctwa_conversion_event-submit`, `ctwa_conversion_event-submit-batch` |
+| `future` | Messenger Messages | 3 | `messenger_message-retrieve`, `messenger_message-retrieve-by-meta-message-id`, `messenger_message-send-directly` |
+| `future` | Meta Business Agent | 21 | `meta-business-agent-create-connector`, `meta-business-agent-create-connector-tool`, `meta-business-agent-delete-connector`, `meta-business-agent-delete-connector-tool`, `meta-business-agent-get-connector`, `meta-business-agent-get-connector-tool`, `meta-business-agent-list-connector-logs`, `meta-business-agent-list-connector-tools`, `meta-business-agent-list-connectors`, `meta-business-agent-refresh-connector-mcp-tools`, `meta-business-agent-run-connector-tool`, `meta-business-agent-update-connector`, `meta-business-agent-update-connector-tool`, `meta-business-agent-upsert-connector-api-key`, `meta-business-agent-upsert-connector-certificate`, `meta-business-agent-upsert-connector-o-auth`, `meta_business_agent-budget-replace`, `meta_business_agent-budget-retrieve`, `meta_business_agent-conversation-turns-retrieve`, `meta_business_agent-settings-replace`, `meta_business_agent-settings-retrieve` |
 | `excluded-by-product-decision` | Emails | 1 | `email-send` |
 | `excluded-by-product-decision` | SMS | 2 | `sms-list`, `sms-send` |
 | `excluded-by-product-decision` | Verify | 2 | `verification-check`, `verification-send` |
@@ -44,6 +47,6 @@ Use this summary to select scope and disclose coverage. Exact operation contract
 
 ## Disclosure rule
 
-When a request says all YCloud APIs or all capabilities, disclose `88 API operations + 2 cross-cutting capabilities = 90 coverage rows`, plus `7 excluded-by-product-decision` from the 95-operation snapshot. Preserve `17 API operations + 2 cross-cutting capabilities = 19 coverage rows` for `full-first-wave` and `60 API operations + 2 cross-cutting capabilities = 62 coverage rows` for `full-whatsapp-operations`. Never describe product exclusion as provider deprecation or claim that the Kit covers all 95 operations.
+When a request says all YCloud APIs or all capabilities, disclose `95 API operations + 2 cross-cutting capabilities = 97 coverage rows`, plus `26 future` and `7 excluded-by-product-decision` from the 128-operation snapshot. Preserve `17 API operations + 2 cross-cutting capabilities = 19 coverage rows` for `full-first-wave` and `67 API operations + 2 cross-cutting capabilities = 69 coverage rows` for `full-whatsapp-operations`. Never describe product exclusion as provider deprecation or claim that the Kit covers all 128 operations.
 
 Message payload variants and Webhook event types are request/event shapes, not additional OpenAPI operation rows.

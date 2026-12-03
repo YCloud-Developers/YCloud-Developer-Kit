@@ -16,6 +16,7 @@
 - [message-status](https://docs.ycloud.com/reference/whatsapp-message-updated-webhook-examples) — observed update label: 4 months ago
 - [message-sending-guide](https://docs.ycloud.com/reference/whatsapp-message-sending-guide) — observed update label: 8 months ago
 - [whatsapp-errors](https://docs.ycloud.com/reference/whatsapp-errors) — observed update label: 11 days ago; observed 2026-08-29
+- [direct-send-guide](https://docs.ycloud.com/en/api-reference/guides/whatsapp-platform/best-practices/direct-send) — observed update label: YCloud_docs 3d74d4f (2026-12-03)
 
 ## Required live documentation lookup
 
@@ -58,12 +59,17 @@
 - On 429, honor Retry-After before another attempt. The Errors page also recommends exponential backoff for TOO_MANY_REQUESTS. Do not automatically replay a send POST unless the application has an explicit duplicate-prevention/idempotency decision.
 - Free-form messages are documented for the 24-hour customer-service window after the user contacts the business; outside that window, initiate contact with an approved template. Keep this policy distinct from transport acceptance.
 - Track final state with GET /v2/whatsapp/messages/{id} or the recommended whatsapp.message.updated webhook. Use externalId only as the application's correlation value and preserve the YCloud message ID separately.
+- Direct Send sends business-initiated Utility or Authentication content without a pre-created template: set category to utility or authentication on either send endpoint. Omitting both category and useDirectSend sends an ordinary free-form message, which needs an open 24-hour customer-service window. Marketing content is not supported through Direct Send.
+- ttlSeconds bounds delivery attempts, not code validity: Utility defaults to 30 days with a 30-43,200 second custom range; Authentication defaults to 600 seconds with a 30-900 second range. The application must still verify OTP codes and enforce their own expiry.
+- Authentication Direct Send requires a phone number in to and offers copy-code, one-tap, or zero-tap OTP buttons (exactly one OTP button, a 4-10 character code). One-tap and zero-tap need 1-5 supported Android apps with 11-character signature hashes; a delivered message does not prove the autofill handshake succeeded.
+- POST /v2/whatsapp/messages/{wabaId}/messageSamples is optional. It submits one representative sample to Meta and returns the detected category without messaging anyone. Check that category before Utility Direct Send; a sample result does not exempt later messages from Meta category and quality checks.
+- A sendDirectly response of accepted with metaMessageStatus held_for_quality_assessment means Meta is holding the message; follow later whatsapp.message.updated status instead of resending.
 
 ## Still fail closed
 
 - The public cross-cutting pages do not define a general client idempotency key or guarantee that replaying a mutating request is safe.
 - Do not invent endpoint-specific errors, undocumented retry counts, or a generic retry policy when the selected operation/reference does not provide one.
-- No general client idempotency key or exactly-once send guarantee is documented for the three selected message operations.
+- No general client idempotency key or exactly-once send guarantee is documented for the four selected message operations.
 
 ## Machine-readable failure decision contract
 
@@ -158,12 +164,13 @@
 | `138017` | `synchronous_response` | `400` | `calling_conflict` | `non_transient` | `reconcile` |
 | `139000` | `synchronous_response` | `400` | `integrity` | `non_transient` | `do_not_retry` |
 
-### Operation replay profiles (3)
+### Operation replay profiles (4)
 
 | Operation | Method | Side effect | Result channel | Replay safety | Auto retry | OpenAPI failure gap |
 | --- | --- | --- | --- | --- | --- | --- |
 | `whatsapp_message-retrieve` | `GET` | `read` | `retrieval_observation` | `replay_safe_read` | `conditional` | `false` |
-| `whatsapp_message-send` | `POST` | `send` | `queued_async_status` | `not_confirmed` | `never` | `true` |
-| `whatsapp_message-send-directly` | `POST` | `send` | `synchronous_provider_response` | `not_confirmed` | `never` | `true` |
+| `whatsapp_message-send` | `POST` | `send` | `queued_async_status` | `not_confirmed` | `never` | `false` |
+| `whatsapp_message-send-directly` | `POST` | `send` | `synchronous_provider_response` | `not_confirmed` | `never` | `false` |
+| `whatsapp_message-submit-sample` | `POST` | `create` | `synchronous_acceptance_or_result` | `not_confirmed` | `never` | `false` |
 
 The profile is conservative Kit policy. A mutation with a timeout, connection loss, or lost response is an ambiguous outcome: reconcile, retrieve, or await the documented asynchronous status before any new attempt.
